@@ -96,7 +96,7 @@ def attach_alt_shortcut(widget, letter, command=None):
 
     widget.bind_all(f"<Alt-{shortcut}>", _handler, add="+")
 
-class ColumnSelector(ttk.LabelFrame):
+class ColumnSelector(ttk.Labelframe):
     def __init__(self, parent, text="Colonne da visualizzare nel report"):
         super().__init__(parent, text=text, padding=5)
         self.col_vars = {}
@@ -142,7 +142,7 @@ class ColumnSelector(ttk.LabelFrame):
             var.set(False)
 
 
-class MultiConditionBuilder(ttk.LabelFrame):
+class MultiConditionBuilder(ttk.Labelframe):
     def __init__(self, parent, db, on_table_change=None, title="Condizioni (AND/OR)",
                  show_conditions=True, show_table=True):
         super().__init__(parent, text=title, padding=5)
@@ -472,7 +472,7 @@ class ConditionSaveDialog(tk.Toplevel):
         self.txt_desc.pack(fill=tk.BOTH, expand=True, pady=5)
         self.txt_desc.insert("1.0", default_desc)
 
-        reminder_box = ttk.LabelFrame(frame, text="Promemoria Aggiornamento Periodo", padding=10)
+        reminder_box = ttk.Labelframe(frame, text="Promemoria Aggiornamento Periodo", padding=10)
         reminder_box.pack(fill=tk.X, pady=(12, 0))
         self.var_periodic_review_enabled = tk.BooleanVar(value=bool(initial_periodic_review_enabled))
         self.chk_periodic_review = ttk.Checkbutton(
@@ -1381,7 +1381,7 @@ class FormulaBuilder(ttk.Frame):
         self.on_table_change = on_table_change
         
         # --- Sezione Aiuti / Costruttore Guidato ---
-        help_frm = ttk.LabelFrame(self, text="Tabella Sorgente e Aiuti Composizione SQL", padding=5)
+        help_frm = ttk.Labelframe(self, text="Tabella Sorgente e Aiuti Composizione SQL", padding=5)
         help_frm.pack(fill=tk.X, pady=(0, 10))
         
         r1 = ttk.Frame(help_frm)
@@ -1443,7 +1443,7 @@ class FormulaBuilder(ttk.Frame):
         # --- Esclusioni record (falsi positivi) ---
         # I record che soddisfano queste condizioni non vengono segnalati.
         # Alimentate anche dal tasto destro "Aggiungi a Esclusioni" sui risultati.
-        excl_frm = ttk.LabelFrame(self, text="Esclusioni record (falsi positivi)", padding=6)
+        excl_frm = ttk.Labelframe(self, text="Esclusioni record (falsi positivi)", padding=6)
         excl_frm.pack(fill=tk.X, pady=(8, 0))
         ttk.Label(excl_frm,
                   text="I record che soddisfano queste condizioni NON saranno segnalati.",
@@ -1845,7 +1845,7 @@ class LinkedTableBuilder(ttk.Frame):
         self.sec1.pack(fill=tk.BOTH, expand=True, pady=5)
         
         # Sezione Collegamento
-        link_frm = ttk.LabelFrame(self, text="Parametri di Collegamento (JOIN)", padding=5)
+        link_frm = ttk.Labelframe(self, text="Parametri di Collegamento (JOIN)", padding=5)
         link_frm.pack(fill=tk.X, pady=5)
         
         # Chiave Sorgente
@@ -1966,7 +1966,7 @@ class FormatValidationBuilder(ttk.Frame):
         self.cmb_col.pack(side=tk.LEFT, padx=5)
         
         # Area Segmenti
-        lbl_frm = ttk.LabelFrame(self, text="Costruttore Formato (da sinistra a destra)", padding=10)
+        lbl_frm = ttk.Labelframe(self, text="Costruttore Formato (da sinistra a destra)", padding=10)
         lbl_frm.pack(fill=tk.BOTH, expand=True)
         
         self.seg_frame = ttk.Frame(lbl_frm)
@@ -1981,7 +1981,7 @@ class FormatValidationBuilder(ttk.Frame):
         self.lbl_regex.pack(fill=tk.X, pady=5)
 
         # --- Esclusioni record (SQL pre-filter, opzionale) ---
-        excl_frm = ttk.LabelFrame(self, text="Esclusioni record (opzionale)", padding=5)
+        excl_frm = ttk.Labelframe(self, text="Esclusioni record (opzionale)", padding=5)
         excl_frm.pack(fill=tk.X, pady=(10, 0))
         ttk.Label(excl_frm,
                   text="Escludi interi record prima della validazione (es. solo una sede, un anno…)",
@@ -2672,13 +2672,13 @@ class DependentConditionBuilder(ttk.Frame):
         self._disp_lbl.pack(side=tk.LEFT, padx=8)
 
         # --- SE (antecedente) ---
-        frm_ante = ttk.LabelFrame(self, text="SE (antecedente) — la condizione di partenza", padding=5)
+        frm_ante = ttk.Labelframe(self, text="SE (antecedente) — la condizione di partenza", padding=5)
         frm_ante.pack(fill=tk.X, pady=4)
         self.ante_builder = MultiConditionBuilder(frm_ante, db=self.db)
         self.ante_builder.pack(fill=tk.X)
 
         # --- ALLORA (conseguente) ---
-        frm_cons = ttk.LabelFrame(self, text="ALLORA (conseguente) — deve essere VERA, altrimenti è una violazione", padding=5)
+        frm_cons = ttk.Labelframe(self, text="ALLORA (conseguente) — deve essere VERA, altrimenti è una violazione", padding=5)
         frm_cons.pack(fill=tk.X, pady=4)
         self.cons_builder = MultiConditionBuilder(frm_cons, db=self.db)
         self.cons_builder.pack(fill=tk.X)
@@ -3641,7 +3641,7 @@ class DuplicateBuilder(ttk.Frame):
         # --- Filtri pre-ricerca ---
         ttk.Separator(self, orient=tk.HORIZONTAL).grid(
             row=10, column=0, columnspan=2, sticky="ew", pady=5)
-        self._filter_frame = ttk.LabelFrame(self, text="Filtri pre-ricerca (opzionale)", padding=4)
+        self._filter_frame = ttk.Labelframe(self, text="Filtri pre-ricerca (opzionale)", padding=4)
         self._filter_frame.grid(row=11, column=0, columnspan=2, sticky="ew", padx=2)
         self._filter_rows = []
         self._excl_rows = []

@@ -80,6 +80,7 @@ Se serve la console per i log: `"C:\Users\CO\AppData\Local\hermes\hermes-agent\v
 ## 🔧 PUNTI DI ATTENZIONE (per la prossima sessione)
 
 - **Import modulo**: i file usano `import ttkbootstrap as ttk` (NON `from tkinter import ttk`): l'app non parte con `tkinter.ttk` (bootstyle).
+- **`ttk.LabelFrame` NON esiste in modo affidabile**: in ttkbootstrap 1.20.x `ttk.LabelFrame` è un widget Tk (`tkinter.LabelFrame`) che non accetta `-padding` → TclError all'avvio; in 2.x è un alias ttk di `Labelframe`. Usare **sempre `ttk.Labelframe`** (esiste in entrambe, accetta `padding` e `bootstyle`). `requirements.txt` è pinnato a `ttkbootstrap~=2.2.0` per uniformare i PC.
 - **ttkbootstrap 2.x**: widget esportati direttamente (`ttk.Frame`... ma `Panedwindow`, non `PanedWindow`); una sola root viva per processo (Style singleton) — i test creano una root persistente di modulo.
 - **Pack dei builder**: mai `pack(in_=...)` su widget creato con altro parent (TclError) — creare nel parent finale.
 - **Marker d'errore**: `ConditionExecutor._error()` aggiunge `"is_error": True`; monitor/dashboard lo usano per non mostrare un errore come "OK".

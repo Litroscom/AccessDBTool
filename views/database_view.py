@@ -36,7 +36,7 @@ class DatabaseView(ttk.Frame):
         right.pack(side=tk.RIGHT, fill=tk.BOTH)
         right.pack_propagate(False)
 
-        db_frame = ttk.LabelFrame(left, text="Database Connesso", padding=8, bootstyle="info")
+        db_frame = ttk.Labelframe(left, text="Database Connesso", padding=8, bootstyle="info")
         db_frame.pack(fill=tk.X, pady=(0, 8))
 
         self.lbl_db_name = ttk.Label(db_frame, text="Nessun DB", font=("", 12, "bold"))
@@ -53,7 +53,7 @@ class DatabaseView(ttk.Frame):
         ttk.Button(btn_frame, text="Chiudi", command=self._close_db,
                    bootstyle="secondary").pack(side=tk.LEFT, padx=2)
 
-        insight_frame = ttk.LabelFrame(left, text="Insight Automatici", padding=8)
+        insight_frame = ttk.Labelframe(left, text="Insight Automatici", padding=8)
         insight_frame.pack(fill=tk.BOTH, expand=True)
 
         self.ins_tree = ttk.Treeview(
@@ -73,7 +73,7 @@ class DatabaseView(ttk.Frame):
                    command=self._run_profiler,
                    bootstyle="info-outline").pack(anchor=tk.W, pady=(4, 0))
 
-        reg_frame = ttk.LabelFrame(right, text="Database Collegati", padding=8)
+        reg_frame = ttk.Labelframe(right, text="Database Collegati", padding=8)
         reg_frame.pack(fill=tk.BOTH, expand=True, pady=(0, 8))
 
         self.db_registry_tree = ttk.Treeview(
@@ -88,7 +88,7 @@ class DatabaseView(ttk.Frame):
         self.lbl_registry_path = ttk.Label(reg_frame, text="", font=("", 8))
         self.lbl_registry_path.pack(fill=tk.X, pady=(4, 0))
 
-        tab_frame = ttk.LabelFrame(right, text="Tabelle", padding=8)
+        tab_frame = ttk.Labelframe(right, text="Tabelle", padding=8)
         tab_frame.pack(fill=tk.BOTH, expand=True)
 
         self.tables_tree = ttk.Treeview(
