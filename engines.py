@@ -4,6 +4,7 @@ import logging
 from collections import defaultdict
 from difflib import SequenceMatcher
 import constants
+import condition_logic
 
 try:
     from rapidfuzz import fuzz as rfuzz
@@ -312,62 +313,77 @@ class ConditionExecutor:
     def _build_where(self, conditions, alias="", skip_regex=False):
         """Costruisce una WHERE rispettando la precedenza SQL (AND prima di OR).
 
+        Supporta sia il formato piatto sia i gruppi espliciti ("parentesi"):
+
+            [{"logic": "AND", "conditions": [ ... ]}, ...]
+
         La logica e' memorizzata sulla riga successiva alla prima: ``A OR B
-        AND C`` deve quindi diventare ``A OR (B AND C)``, non ``(A OR B)
-        AND C``.  Raggruppare esplicitamente le clausole rende il risultato
-        uguale sia su Access sia nel filtro Python usato per le regex.
+        AND C`` diventa ``A OR (B AND C)``, non ``(A OR B) AND C``.
+        Raggruppare esplicitamente le clausole rende il risultato uguale sia
+        su Access sia nel filtro Python usato per le regex.
         """
-        and_groups, current_group, params = [], [], []
         prefix = alias + "." if alias else ""
-        for cond in conditions:
+
+        def clause_sql(cond):
+            """Clausola SQL per una singola condizione; (None, None) se da saltare."""
             col, op, val = cond["column"], cond["operator"], cond.get("value", "")
             if skip_regex and op in ("REGEXP", "NOT REGEXP"):
-                continue
-            
+                return None, None
             val_s = str(val)
             if op in ("IS NULL", "IS NOT NULL"):
-                clause = prefix + _qi(col) + " " + op
-            else:
-                current_op = op
-                # Supporto Jolly (*)
-                if "*" in val_s:
-                    # Preserva NOT LIKE quando l'operatore originale è NOT LIKE
-                    current_op = "NOT LIKE" if op == "NOT LIKE" else "LIKE"
-                    val_s = val_s.replace("*", "%")
-                elif op == "LIKE":
-                    val_s = "%" + val_s + "%"
-                elif op == "NOT LIKE":
-                    val_s = "%" + val_s + "%"
-                
-                val_param = val_s
-                
-                clause = prefix + _qi(col) + " " + current_op + " ?"
-                params.append(val_param)
-            
-            if not current_group:
-                current_group.append(clause)
-                continue
+                return prefix + _qi(col) + " " + op, None
+            current_op = op
+            # Supporto Jolly (*)
+            if "*" in val_s:
+                # Preserva NOT LIKE quando l'operatore originale è NOT LIKE
+                current_op = "NOT LIKE" if op == "NOT LIKE" else "LIKE"
+                val_s = val_s.replace("*", "%")
+            elif op == "LIKE":
+                val_s = "%" + val_s + "%"
+            elif op == "NOT LIKE":
+                val_s = "%" + val_s + "%"
+            return prefix + _qi(col) + " " + current_op + " ?", val_s
 
-            # La UI permette solo AND/OR, ma le condizioni possono anche
-            # provenire da un file JSON importato: non interpolare mai altro
-            # testo nella query.
-            logic = str(cond.get("logic", "AND") or "AND").upper()
-            if logic == "OR":
-                and_groups.append(current_group)
-                current_group = [clause]
-            else:
-                current_group.append(clause)
+        def render_group(group):
+            """(expr, params) per un gruppo di condizioni (catene AND unite con OR)."""
+            chains = condition_logic.split_or_chains(
+                [(c, c.get("logic", "AND")) for c in group["conditions"]])
+            chain_sql, params = [], []
+            for chain in chains:
+                parts, chain_params = [], []
+                for cond in chain:
+                    cl, p = clause_sql(cond)
+                    if cl is None:
+                        continue
+                    parts.append(cl)
+                    if p is not None:
+                        chain_params.append(p)
+                if parts:
+                    chain_sql.append("(" + " AND ".join(parts) + ")")
+                    params.extend(chain_params)
+            if not chain_sql:
+                return "", []
+            if len(chain_sql) == 1:
+                return chain_sql[0], params
+            return "(" + " OR ".join(chain_sql) + ")", params
 
-        if current_group:
-            and_groups.append(current_group)
-        if not and_groups:
-            return "", params
-
-        group_sql = ["(" + " AND ".join(group) + ")" for group in and_groups]
-        where_expr = " OR ".join(group_sql)
-        if len(group_sql) > 1:
+        # Unisce i gruppi espliciti con la stessa precedenza (AND prima di OR).
+        paired = []
+        all_params = []
+        for group in condition_logic.normalize_groups(conditions):
+            expr, params = render_group(group)
+            if expr:
+                paired.append((expr, group.get("logic", "AND")))
+                all_params.extend(params)
+        if not paired:
+            return "", []
+        chains = condition_logic.split_or_chains(paired)
+        if len(chains) == 1 and len(chains[0]) == 1:
+            return chains[0][0], all_params
+        where_expr = " OR ".join("(" + " AND ".join(chain) + ")" for chain in chains)
+        if len(chains) > 1:
             where_expr = "(" + where_expr + ")"
-        return where_expr, params
+        return where_expr, all_params
 
     def _build_condition_clause(self, conditions, exclude_conditions=None, alias="", skip_regex=False):
         where_parts = []
@@ -389,15 +405,8 @@ class ConditionExecutor:
         return ", ".join([prefix + _qi(dc) for dc in display_cols])
 
     def _condition_columns(self, *condition_groups):
-        cols = []
-        seen = set()
-        for group in condition_groups:
-            for cond in group or []:
-                col = cond.get("column")
-                if col and col not in seen:
-                    seen.add(col)
-                    cols.append(col)
-        return cols
+        flat = [item for group in condition_groups for item in (group or [])]
+        return condition_logic.condition_columns(flat)
 
     def _merge_select_columns(self, display_cols, required_cols):
         if not display_cols:
@@ -419,21 +428,7 @@ class ConditionExecutor:
 
     def _describe_conditions(self, conditions):
         """Riepilogo leggibile con gli stessi raggruppamenti della WHERE."""
-        groups, current_group = [], []
-        for cond in conditions or []:
-            col, op, val = cond["column"], cond["operator"], cond.get("value", "")
-            part = "[" + col + "] " + op if op in ("IS NULL", "IS NOT NULL") else "[" + col + "] " + op + " " + str(val)
-            if not current_group:
-                current_group.append(part)
-            elif str(cond.get("logic", "AND") or "AND").upper() == "OR":
-                groups.append(current_group)
-                current_group = [part]
-            else:
-                current_group.append(part)
-        if current_group:
-            groups.append(current_group)
-        rendered = ["(" + " AND ".join(group) + ")" for group in groups]
-        return " OR ".join(rendered)
+        return condition_logic.describe_conditions(conditions)
 
     def _describe_condition_sets(self, conditions, exclude_conditions=None):
         include_desc = self._describe_conditions(conditions or [])
@@ -617,42 +612,46 @@ class ConditionExecutor:
         return False
 
     def _apply_conditions_python(self, row, cols, conditions):
-        """Valuta un set di condizioni AND/OR su una riga lato Python."""
-        # Valuta ogni condizione singolarmente
-        results = []
-        logics = []
-        for c in conditions:
-            col_name = c["column"]
-            col_idx = cols.index(col_name) if col_name in cols else -1
-            val_db = row[col_idx] if col_idx >= 0 else None
-            val_cond = c.get("value", "")
-            op = c["operator"]
-            # Gestione jolly (*) -> LIKE / NOT LIKE
-            if "*" in str(val_cond) and op not in ("REGEXP", "NOT REGEXP", "IS NULL", "IS NOT NULL"):
-                if op != "NOT LIKE":
-                    op = "LIKE"
-                val_cond = str(val_cond).replace("*", "%")
-            elif op == "LIKE" and "%" not in str(val_cond):
-                val_cond = "%" + str(val_cond) + "%"
-            elif op == "NOT LIKE" and "%" not in str(val_cond):
-                val_cond = "%" + str(val_cond) + "%"
-            match = self._eval_condition_python(val_db, op, val_cond)
-            results.append(match)
-            logics.append(c.get("logic", "AND"))
+        """Valuta un set di condizioni AND/OR su una riga lato Python.
 
-        if not results:
+        Stessa precedenza della WHERE SQL (AND prima di OR), stesso supporto
+        dei gruppi espliciti ("parentesi")."""
+
+        def eval_group(group):
+            # Valuta ogni condizione singolarmente
+            results, logics = [], []
+            for c in group["conditions"]:
+                col_name = c["column"]
+                col_idx = cols.index(col_name) if col_name in cols else -1
+                val_db = row[col_idx] if col_idx >= 0 else None
+                val_cond = c.get("value", "")
+                op = c["operator"]
+                # Gestione jolly (*) -> LIKE / NOT LIKE
+                if "*" in str(val_cond) and op not in ("REGEXP", "NOT REGEXP", "IS NULL", "IS NOT NULL"):
+                    if op != "NOT LIKE":
+                        op = "LIKE"
+                    val_cond = str(val_cond).replace("*", "%")
+                elif op == "LIKE" and "%" not in str(val_cond):
+                    val_cond = "%" + str(val_cond) + "%"
+                elif op == "NOT LIKE" and "%" not in str(val_cond):
+                    val_cond = "%" + str(val_cond) + "%"
+                match = self._eval_condition_python(val_db, op, val_cond)
+                results.append(match)
+                logics.append(c.get("logic", "AND"))
+            if not results:
+                return True
+            # Stessa precedenza della WHERE SQL: AND prima di OR.
+            chains = condition_logic.split_or_chains(list(zip(results, logics)))
+            return any(all(chain) for chain in chains)
+
+        paired = []
+        for group in condition_logic.normalize_groups(conditions):
+            if group["conditions"]:
+                paired.append((eval_group(group), group.get("logic", "AND")))
+        if not paired:
             return True
-        # Stessa precedenza della WHERE SQL: AND prima di OR.
-        or_groups = []
-        current_group = results[0]
-        for i in range(1, len(results)):
-            if str(logics[i] or "AND").upper() == "OR":
-                or_groups.append(current_group)
-                current_group = results[i]
-            else:
-                current_group = current_group and results[i]
-        or_groups.append(current_group)
-        return any(or_groups)
+        chains = condition_logic.split_or_chains(paired)
+        return any(all(chain) for chain in chains)
 
     def _row_matches_condition_sets(self, row, cols, conditions=None, exclude_conditions=None):
         include_conditions = conditions or []
@@ -679,8 +678,8 @@ class ConditionExecutor:
         # Gestione REGEXP: Access non ha supporto nativo.
         # Filtriamo lato Python se presente.
         all_conditions = conditions + exclude_conditions
-        has_regex = any(c["operator"] in ("REGEXP", "NOT REGEXP") for c in all_conditions)
-        has_or = any(c.get("logic") == "OR" for c in all_conditions)
+        has_regex = any(c["operator"] in ("REGEXP", "NOT REGEXP") for c in condition_logic.iter_flat(all_conditions))
+        has_or = condition_logic.has_any_or(all_conditions)
 
         if has_regex:
             # Se ci sono OR, dobbiamo scaricare tutto e filtrare interamente in Python
@@ -918,8 +917,9 @@ class ConditionExecutor:
             if len(found_dates) < expected_count:
                 missing_days = [f"Solo {len(found_dates)} giorni presenti su {expected_count} attesi"]
 
-        mese_vals = [cond.get("value", "") for cond in conds if cond.get("column") == c.get("month_column")]
-        sett_vals = [cond.get("value", "") for cond in conds if cond.get("column") == c.get("week_column")]
+        flat_conds = list(condition_logic.iter_flat(conds))
+        mese_vals = [cond.get("value", "") for cond in flat_conds if cond.get("column") == c.get("month_column")]
+        sett_vals = [cond.get("value", "") for cond in flat_conds if cond.get("column") == c.get("week_column")]
         mese = mese_vals[-1] if mese_vals else ""
         sett = sett_vals[-1] if sett_vals else ""
 

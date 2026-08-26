@@ -210,6 +210,94 @@ class ConditionExecutorSmokeTests(unittest.TestCase):
         self.assertFalse(executor._apply_conditions_python([0, 1, 0], ["A", "B", "C"], conditions))
         self.assertTrue(executor._apply_conditions_python([0, 1, 1], ["A", "B", "C"], conditions))
 
+    def test_build_where_with_explicit_groups_parentheses(self):
+        executor = ConditionExecutor(FakeDB())
+        # (A=X OR A=Y OR A=Z) AND (B=1): il caso reale dell'utente
+        where, params = executor._build_where([
+            {"logic": "AND", "conditions": [
+                {"column": "A", "operator": "=", "value": "X", "logic": "AND"},
+                {"column": "A", "operator": "=", "value": "Y", "logic": "OR"},
+                {"column": "A", "operator": "=", "value": "Z", "logic": "OR"},
+            ]},
+            {"logic": "AND", "conditions": [
+                {"column": "B", "operator": "=", "value": "1", "logic": "AND"},
+            ]},
+        ])
+        self.assertEqual(
+            where,
+            "((([A] = ?) OR ([A] = ?) OR ([A] = ?)) AND ([B] = ?))")
+        self.assertEqual(params, ["X", "Y", "Z", "1"])
+
+    def test_python_conditions_with_explicit_groups(self):
+        executor = ConditionExecutor(FakeDB())
+        grouped = [
+            {"logic": "AND", "conditions": [
+                {"column": "A", "operator": "=", "value": "X", "logic": "AND"},
+                {"column": "A", "operator": "=", "value": "Y", "logic": "OR"},
+                {"column": "A", "operator": "=", "value": "Z", "logic": "OR"},
+            ]},
+            {"logic": "AND", "conditions": [
+                {"column": "B", "operator": "=", "value": "1", "logic": "AND"},
+            ]},
+        ]
+        # (A=X OR A=Y OR A=Z) AND B=1: la condizione su B vale per TUTTI i rami
+        self.assertTrue(executor._apply_conditions_python(["X", "1"], ["A", "B"], grouped))
+        self.assertTrue(executor._apply_conditions_python(["Y", "1"], ["A", "B"], grouped))
+        self.assertTrue(executor._apply_conditions_python(["Z", "1"], ["A", "B"], grouped))
+        self.assertFalse(executor._apply_conditions_python(["X", "0"], ["A", "B"], grouped))
+        self.assertFalse(executor._apply_conditions_python(["W", "1"], ["A", "B"], grouped))
+
+    def test_group_connector_or_keeps_and_precedence_between_groups(self):
+        executor = ConditionExecutor(FakeDB())
+        where, _ = executor._build_where([
+            {"logic": "AND", "conditions": [
+                {"column": "A", "operator": "=", "value": "1", "logic": "AND"}]},
+            {"logic": "OR", "conditions": [
+                {"column": "B", "operator": "=", "value": "1", "logic": "AND"}]},
+            {"logic": "AND", "conditions": [
+                {"column": "C", "operator": "=", "value": "1", "logic": "AND"}]},
+        ])
+        # (A=1) OR ((B=1) AND (C=1))
+        self.assertEqual(where, "((([A] = ?)) OR (([B] = ?) AND ([C] = ?)))")
+
+    def test_describe_conditions_shows_group_parentheses(self):
+        executor = ConditionExecutor(FakeDB())
+        grouped = [
+            {"logic": "AND", "conditions": [
+                {"column": "A", "operator": "=", "value": "X", "logic": "AND"},
+                {"column": "A", "operator": "=", "value": "Y", "logic": "OR"},
+            ]},
+            {"logic": "AND", "conditions": [
+                {"column": "B", "operator": "=", "value": "1", "logic": "AND"},
+            ]},
+        ]
+        self.assertEqual(
+            executor._describe_conditions(grouped),
+            "((([A] = X) OR ([A] = Y)) AND ([B] = 1))")
+
+    def test_value_comparison_with_groups_uses_parenthesized_sql(self):
+        db = FakeDB()
+        db.queue_fetch(["Nome", "Stato"], [["X", "1"]])
+        ex = ConditionExecutor(db)
+        res = ex.run({
+            "type": "value_comparison", "table": "Clienti",
+            "conditions": [
+                {"logic": "AND", "conditions": [
+                    {"column": "Nome", "operator": "=", "value": "X", "logic": "AND"},
+                    {"column": "Nome", "operator": "=", "value": "Y", "logic": "OR"},
+                    {"column": "Nome", "operator": "=", "value": "Z", "logic": "OR"},
+                ]},
+                {"logic": "AND", "conditions": [
+                    {"column": "Stato", "operator": "=", "value": "1", "logic": "AND"},
+                ]},
+            ],
+        })
+        sql, params = db.fetch_calls[0]
+        self.assertIn("([Nome] = ?) OR ([Nome] = ?) OR ([Nome] = ?)", sql)
+        self.assertIn("AND ([Stato] = ?)", sql)
+        self.assertEqual(params, ["X", "Y", "Z", "1"])
+        self.assertEqual(res["count"], 1)
+
     def test_cross_table_existence_smoke(self):
         db = FakeDB()
         db.queue_fetch(["ID"], [[1]])
@@ -1201,6 +1289,22 @@ class BulkValueReplacementTests(unittest.TestCase):
         new_cond, changes = apply_value_replacement(cond, "mese", "giu", "mag")
         self.assertEqual(new_cond["conditions"][0]["value"], "mag")
         self.assertEqual(len(changes), 1)
+
+    def test_replaces_inside_grouped_conditions(self):
+        from storage import apply_value_replacement
+        cond = {"conditions": [
+            {"logic": "AND", "conditions": [
+                {"column": "mese", "operator": "=", "value": "giu", "logic": "AND"},
+                {"column": "anno", "operator": "=", "value": "2026", "logic": "OR"},
+            ]},
+            {"logic": "AND", "conditions": [
+                {"column": "mese", "operator": "=", "value": "giu", "logic": "AND"},
+            ]},
+        ]}
+        new_cond, changes = apply_value_replacement(cond, "mese", "giu", "mag")
+        self.assertEqual(new_cond["conditions"][0]["conditions"][0]["value"], "mag")
+        self.assertEqual(new_cond["conditions"][1]["conditions"][0]["value"], "mag")
+        self.assertEqual(len(changes), 2)
 
     def test_no_match_returns_empty_changes(self):
         from storage import apply_value_replacement

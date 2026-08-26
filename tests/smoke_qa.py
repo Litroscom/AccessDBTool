@@ -167,6 +167,128 @@ class BuilderRoundTripTests(unittest.TestCase):
             root.destroy()
 
 
+class ConditionGroupEditorTests(unittest.TestCase):
+    """Gruppi (parentesi) + anteprima live nel MultiConditionBuilder."""
+
+    def _fill_row(self, row, col, op, val):
+        row["column"].set(col)
+        row["operator"].set(op)
+        row["value"].set(val)
+
+    def test_grouped_conditions_build_nested_config(self):
+        root = tk.Tk()
+        root.withdraw()
+        try:
+            builder = MultiConditionBuilder(root, FakeDB())
+            builder.set_table("Clienti")
+            for i, val in enumerate(["X", "Y", "Z"]):
+                builder._add_row()
+                row = builder.condition_rows[-1]
+                self._fill_row(row, "Nome", "=  (Uguale)", val)
+                if i > 0:
+                    row["logic"].set("OR")
+            builder._cond_editor.add_group()
+            self.assertEqual(builder._cond_editor.groups[1]["conn_var"].get(), "AND")
+            builder._add_row()
+            row = builder.condition_rows[-1]
+            self._fill_row(row, "Stato", "=  (Uguale)", "1")
+
+            conds = builder.get_conditions()
+            self.assertEqual(len(conds), 2)
+            self.assertIn("conditions", conds[0])
+            self.assertEqual(conds[0]["conditions"][2]["logic"], "OR")
+            self.assertEqual(conds[1]["logic"], "AND")
+            self.assertEqual(conds[1]["conditions"][0]["column"], "Stato")
+        finally:
+            root.destroy()
+
+    def test_set_conditions_accepts_flat_and_nested(self):
+        root = tk.Tk()
+        root.withdraw()
+        try:
+            builder = MultiConditionBuilder(root, FakeDB())
+            builder.set_table("Clienti")
+            # formato piatto legacy -> un solo gruppo, formato piatto in uscita
+            builder.set_conditions([
+                {"column": "Nome", "operator": "=", "value": "X", "logic": "AND"},
+                {"column": "Nome", "operator": "=", "value": "Y", "logic": "OR"},
+            ])
+            flat = builder.get_conditions()
+            self.assertNotIn("conditions", flat[0])
+            self.assertEqual(flat[1]["logic"], "OR")
+            # formato raggruppato -> gruppi espliciti e round-trip
+            nested = [
+                {"logic": "AND", "conditions": [
+                    {"column": "Nome", "operator": "=", "value": "X", "logic": "AND"},
+                    {"column": "Nome", "operator": "=", "value": "Y", "logic": "OR"},
+                ]},
+                {"logic": "OR", "conditions": [
+                    {"column": "Stato", "operator": "=", "value": "1", "logic": "AND"},
+                ]},
+            ]
+            builder.set_conditions(nested)
+            conds = builder.get_conditions()
+            self.assertEqual(len(conds), 2)
+            self.assertEqual(conds[1]["logic"], "OR")
+            self.assertEqual(len(builder._cond_editor.groups), 2)
+            # rimozione dell'ultimo gruppo -> torna al formato piatto
+            builder._cond_editor.remove_last_group()
+            self.assertNotIn("conditions", builder.get_conditions()[0])
+        finally:
+            root.destroy()
+
+    def test_live_preview_shows_parenthesized_formula(self):
+        root = tk.Tk()
+        root.withdraw()
+        try:
+            builder = MultiConditionBuilder(root, FakeDB())
+            builder.set_table("Clienti")
+            builder._add_row()
+            r = builder.condition_rows[0]
+            r["column"].set("Nome")
+            r["operator"].set("=  (Uguale)")
+            r["value"].set("X")
+            self.assertIn("([Nome] = X)", builder._cond_editor.preview_var.get())
+
+            builder._add_row()
+            r = builder.condition_rows[1]
+            r["column"].set("Nome")
+            r["operator"].set("=  (Uguale)")
+            r["value"].set("Y")
+            r["logic"].set("OR")
+            builder._cond_editor.add_group()
+            builder._add_row()
+            r = builder.condition_rows[2]
+            r["column"].set("Stato")
+            r["operator"].set("=  (Uguale)")
+            r["value"].set("1")
+
+            preview = builder._cond_editor.preview_var.get()
+            self.assertIn("(([Nome] = X) OR ([Nome] = Y))", preview)
+            self.assertIn("AND ([Stato] = 1)", preview)
+        finally:
+            root.destroy()
+
+    def test_add_exceptions_still_works_with_grouped_exclusions(self):
+        root = tk.Tk()
+        root.withdraw()
+        try:
+            builder = MultiConditionBuilder(root, FakeDB())
+            builder.set_table("Clienti")
+            builder.set_exclude_conditions([
+                {"logic": "AND", "conditions": [
+                    {"column": "ID", "operator": "=", "value": "10", "logic": "AND"}]},
+                {"logic": "OR", "conditions": [
+                    {"column": "ID", "operator": "=", "value": "11", "logic": "AND"}]},
+            ])
+            added = builder.add_exceptions(["10", "20"])
+            self.assertEqual(added, 1)  # 10 già presente, 20 nuovo
+            excl = builder.get_exclude_conditions()
+            self.assertEqual(excl[-1]["conditions"][-1]["value"], "20")
+        finally:
+            root.destroy()
+
+
 class LibraryFlowTests(unittest.TestCase):
     """Verifica save_to_lib / load_cond_into_builder / update_to_lib."""
 

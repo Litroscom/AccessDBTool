@@ -5,6 +5,7 @@ import copy
 import logging
 from tkinter import messagebox
 import constants
+import condition_logic
 
 logger = logging.getLogger("AccessDBTool.Storage")
 
@@ -37,9 +38,8 @@ def apply_value_replacement(cond, column, old_value, new_value):
     for key, val in new_cond.items():
         if not isinstance(val, list):
             continue
-        for elem in val:
-            if not isinstance(elem, dict) or "value" not in elem:
-                continue
+        # Scende anche dentro i gruppi espliciti (formato "parentesi")
+        for elem in condition_logic.iter_flat(val):
             if col_target and not _eq(elem.get("column", ""), col_target):
                 continue
             if _eq(elem.get("value", ""), old_value):
