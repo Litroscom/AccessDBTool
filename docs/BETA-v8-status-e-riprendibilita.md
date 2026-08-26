@@ -25,16 +25,17 @@ Se serve la console per i log: `"C:\Users\CO\AppData\Local\hermes\hermes-agent\v
 
 ## 📌 PROSSIMI PASSI (cosa resta da fare)
 
-1. **Test su DB Access reale** (in corso da parte dell'utente):
+1. **Proseguire il test su DB Access reale** (iniziato dall'utente, primo
+   feedback positivo: SQL, esclusioni e la nuova anteprima/gruppi sembrano
+   funzionare):
    - esecuzione SQL di ogni tipo di controllo
    - esclusioni (similarità + non-fuzzy) con conteggi veri
    - modifica record / sostituzione massiva su dati reali
    - batch multi-DB
    - monitor su DB vero
-2. **Pubblicare la build portabile** — già compilata in `dist/`
-   (`AccessDBToolPortable_v8_0-beta.exe`, 25/08 19:54): rigenerarla dopo gli
-   ultimi commit (`python build_portable.py`) e provarla su un altro PC.
-3. (opzionale) UI feedback dell'utente dopo primo uso reale.
+2. **Provare la portable su un altro PC** (driver ODBC Access richiesto):
+   la build aggiornata è in `dist/` e sul Desktop dell'utente.
+3. (opzionale) UI feedback dopo più sessioni di uso reale.
 
 ---
 
@@ -42,7 +43,8 @@ Se serve la console per i log: `"C:\Users\CO\AppData\Local\hermes\hermes-agent\v
 
 | Commit | Cosa |
 |---|---|
-| *(working tree, 2026-08-26)* | **Gruppi/parentesi + anteprima live**: `MultiConditionBuilder` con gruppi espliciti (connettore AND/OR tra gruppi) e anteprima della formula con le parentesi reali; formato condizioni nidificato `{"logic", "conditions"}` supportato da SQL, filtro Python, descrizioni, sostituzione massiva e colonne; flat = un solo gruppo (retrocompatibile). Nuovo modulo condiviso `condition_logic.py`. 141 test OK |
+| `6acdf26` | **Gruppi/parentesi + anteprima live**: `MultiConditionBuilder` con gruppi espliciti (connettore AND/OR tra gruppi) e anteprima della formula con le parentesi reali; formato condizioni nidificato `{"logic", "conditions"}` supportato da SQL, filtro Python, descrizioni, sostituzione massiva e colonne; flat = un solo gruppo (retrocompatibile). Nuovo modulo condiviso `condition_logic.py`. 141 test OK |
+| *(sessione 2026-08-26)* | **Build portable rigenerata e collaudata** (exe avviato/chiuso pulito, ttkbootstrap+asset inclusi) e copiata sul Desktop; **prima sessione su DB reale**: l'utente ha trovato un caso di precedenza AND/OR (SE A=X OR A=Y OR A=Z AND B=1 → B=0 inclusi) che ha motivato gruppi+anteprima; primo feedback: funziona |
 | `bb8df23` | **Avvio su PC con ttkbootstrap 1.20.x** — `LabelFrame→Labelframe` + requirements pinnato `~=2.2.0` |
 | `babe0b8` | docs(beta): documento di stato e riprendibilità v8.0 |
 | `751c044` | **Redesign usabilità v8.0**: sidebar con etichette, Controlli con sezioni numerate sempre visibili, risultati incorporati, niente salto di tab automatico |
@@ -100,4 +102,4 @@ Se serve la console per i log: `"C:\Users\CO\AppData\Local\hermes\hermes-agent\v
 
 ## 🏷 VERSIONI SU GITHUB
 - `origin/main` → v7.4 stabile + bugfix (avviabile, 107 test OK)
-- `origin/beta` → v8.0-beta (questo lavoro)
+- `origin/beta` → v8.0-beta (questo lavoro, con gruppi/parentesi e anteprima live)
