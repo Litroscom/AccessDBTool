@@ -81,7 +81,8 @@ elenco. Questa è la scelta esplicita: non si tenta di indovinare se un anticipo
 sia "giusto" senza il calendario della stagione.
 
 **Ora della data**: la formula usa `DateValue([Dat])`, quindi l'eventuale ora
-non sposta la settimana.
+non sposta la settimana. La fixture include una riga alle 13:30 per verificare
+che non venga segnalata.
 
 La formula usa solo funzioni Access disponibili via ODBC (`DateValue`, `IIf`,
 `Weekday`, `DateAdd`, `DateSerial`, `DateDiff`, `Choose`, `Int`, `Not In`) e

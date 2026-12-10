@@ -433,6 +433,9 @@ def create_fixture(path):
     _insert(cur, "Casa-Quartiere", dict(ID=22, **_casa(
         Diffusore="Fine anno DIC", Dat=datetime(2026, 12, 27),
         Mese="DIC", Sett=4)))
+    _insert(cur, "Casa-Quartiere", dict(ID=23, **_casa(
+        Diffusore="Ora ignorata", Dat=datetime(2026, 9, 15, 13, 30),
+        Mese="SET", Sett=3)))
 
     fab_dup = _fab(Diffusore="Fabbrica Duplicata")
     _insert(cur, "Fabbrica", dict(ID=1, **fab_dup))
