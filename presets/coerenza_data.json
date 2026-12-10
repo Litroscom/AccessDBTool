@@ -1,0 +1,82 @@
+[
+  {
+    "type": "formula_condition",
+    "name": "Casa-Quartiere: Mese/Sett vs Dat",
+    "description": "Dat vuota, Mese/Sett vuoti o non coerenti con la settimana che contiene il giorno 1. Sett <= 0 = anticipo legittimo.",
+    "tag": "Datico",
+    "table": "Casa-Quartiere",
+    "formula": "[Dat] Is Null OR [Mese] Is Null OR [Sett] Is Null OR [Mese] Not In ('GEN', 'FEB', 'MAR', 'APR', 'MAG', 'GIU', 'LUG', 'AGO', 'SET', 'OTT', 'NOV', 'DIC') OR ([Sett] > 0 AND ([Mese] <> Choose(Month(DateAdd('d', 7 - Weekday(IIf([Dat] Is Null, DateSerial(2000, 1, 1), DateValue([Dat])), 2), IIf([Dat] Is Null, DateSerial(2000, 1, 1), DateValue([Dat])))), 'GEN', 'FEB', 'MAR', 'APR', 'MAG', 'GIU', 'LUG', 'AGO', 'SET', 'OTT', 'NOV', 'DIC') OR [Sett] <> Int(DateDiff('d', DateAdd('d', 1 - Weekday(DateSerial(Year(DateAdd('d', 7 - Weekday(IIf([Dat] Is Null, DateSerial(2000, 1, 1), DateValue([Dat])), 2), IIf([Dat] Is Null, DateSerial(2000, 1, 1), DateValue([Dat])))), Month(DateAdd('d', 7 - Weekday(IIf([Dat] Is Null, DateSerial(2000, 1, 1), DateValue([Dat])), 2), IIf([Dat] Is Null, DateSerial(2000, 1, 1), DateValue([Dat])))), 1), 2), DateSerial(Year(DateAdd('d', 7 - Weekday(IIf([Dat] Is Null, DateSerial(2000, 1, 1), DateValue([Dat])), 2), IIf([Dat] Is Null, DateSerial(2000, 1, 1), DateValue([Dat])))), Month(DateAdd('d', 7 - Weekday(IIf([Dat] Is Null, DateSerial(2000, 1, 1), DateValue([Dat])), 2), IIf([Dat] Is Null, DateSerial(2000, 1, 1), DateValue([Dat])))), 1)), IIf([Dat] Is Null, DateSerial(2000, 1, 1), DateValue([Dat]))) / 7) + 1))",
+    "display_columns": [
+      "ID",
+      "Dat",
+      "Mese",
+      "Sett",
+      "Diffusore",
+      "CanaleAtt"
+    ]
+  },
+  {
+    "type": "formula_condition",
+    "name": "Fabbrica: Mese/Sett vs Dat",
+    "description": "Dat vuota, Mese/Sett vuoti o non coerenti con la settimana che contiene il giorno 1. Sett <= 0 = anticipo legittimo.",
+    "tag": "Datico",
+    "table": "Fabbrica",
+    "formula": "[Dat] Is Null OR [Mese] Is Null OR [Sett] Is Null OR [Mese] Not In ('GEN', 'FEB', 'MAR', 'APR', 'MAG', 'GIU', 'LUG', 'AGO', 'SET', 'OTT', 'NOV', 'DIC') OR ([Sett] > 0 AND ([Mese] <> Choose(Month(DateAdd('d', 7 - Weekday(IIf([Dat] Is Null, DateSerial(2000, 1, 1), DateValue([Dat])), 2), IIf([Dat] Is Null, DateSerial(2000, 1, 1), DateValue([Dat])))), 'GEN', 'FEB', 'MAR', 'APR', 'MAG', 'GIU', 'LUG', 'AGO', 'SET', 'OTT', 'NOV', 'DIC') OR [Sett] <> Int(DateDiff('d', DateAdd('d', 1 - Weekday(DateSerial(Year(DateAdd('d', 7 - Weekday(IIf([Dat] Is Null, DateSerial(2000, 1, 1), DateValue([Dat])), 2), IIf([Dat] Is Null, DateSerial(2000, 1, 1), DateValue([Dat])))), Month(DateAdd('d', 7 - Weekday(IIf([Dat] Is Null, DateSerial(2000, 1, 1), DateValue([Dat])), 2), IIf([Dat] Is Null, DateSerial(2000, 1, 1), DateValue([Dat])))), 1), 2), DateSerial(Year(DateAdd('d', 7 - Weekday(IIf([Dat] Is Null, DateSerial(2000, 1, 1), DateValue([Dat])), 2), IIf([Dat] Is Null, DateSerial(2000, 1, 1), DateValue([Dat])))), Month(DateAdd('d', 7 - Weekday(IIf([Dat] Is Null, DateSerial(2000, 1, 1), DateValue([Dat])), 2), IIf([Dat] Is Null, DateSerial(2000, 1, 1), DateValue([Dat])))), 1)), IIf([Dat] Is Null, DateSerial(2000, 1, 1), DateValue([Dat]))) / 7) + 1))",
+    "display_columns": [
+      "ID",
+      "Dat",
+      "Mese",
+      "Sett",
+      "Diffusore",
+      "Fabbrica"
+    ]
+  },
+  {
+    "type": "formula_condition",
+    "name": "Scuola: Mese/Sett vs Dat",
+    "description": "Dat vuota, Mese/Sett vuoti o non coerenti con la settimana che contiene il giorno 1. Sett <= 0 = anticipo legittimo.",
+    "tag": "Datico",
+    "table": "Scuola",
+    "formula": "[Dat] Is Null OR [Mese] Is Null OR [Sett] Is Null OR [Mese] Not In ('GEN', 'FEB', 'MAR', 'APR', 'MAG', 'GIU', 'LUG', 'AGO', 'SET', 'OTT', 'NOV', 'DIC') OR ([Sett] > 0 AND ([Mese] <> Choose(Month(DateAdd('d', 7 - Weekday(IIf([Dat] Is Null, DateSerial(2000, 1, 1), DateValue([Dat])), 2), IIf([Dat] Is Null, DateSerial(2000, 1, 1), DateValue([Dat])))), 'GEN', 'FEB', 'MAR', 'APR', 'MAG', 'GIU', 'LUG', 'AGO', 'SET', 'OTT', 'NOV', 'DIC') OR [Sett] <> Int(DateDiff('d', DateAdd('d', 1 - Weekday(DateSerial(Year(DateAdd('d', 7 - Weekday(IIf([Dat] Is Null, DateSerial(2000, 1, 1), DateValue([Dat])), 2), IIf([Dat] Is Null, DateSerial(2000, 1, 1), DateValue([Dat])))), Month(DateAdd('d', 7 - Weekday(IIf([Dat] Is Null, DateSerial(2000, 1, 1), DateValue([Dat])), 2), IIf([Dat] Is Null, DateSerial(2000, 1, 1), DateValue([Dat])))), 1), 2), DateSerial(Year(DateAdd('d', 7 - Weekday(IIf([Dat] Is Null, DateSerial(2000, 1, 1), DateValue([Dat])), 2), IIf([Dat] Is Null, DateSerial(2000, 1, 1), DateValue([Dat])))), Month(DateAdd('d', 7 - Weekday(IIf([Dat] Is Null, DateSerial(2000, 1, 1), DateValue([Dat])), 2), IIf([Dat] Is Null, DateSerial(2000, 1, 1), DateValue([Dat])))), 1)), IIf([Dat] Is Null, DateSerial(2000, 1, 1), DateValue([Dat]))) / 7) + 1))",
+    "display_columns": [
+      "ID",
+      "Dat",
+      "Mese",
+      "Sett",
+      "Diffusore",
+      "Scuola"
+    ]
+  },
+  {
+    "type": "formula_condition",
+    "name": "Sede: Mese/Sett vs Dat",
+    "description": "Dat vuota, Mese/Sett vuoti o non coerenti con la settimana che contiene il giorno 1. Sett <= 0 = anticipo legittimo.",
+    "tag": "Datico",
+    "table": "Sede",
+    "formula": "[Dat] Is Null OR [Mese] Is Null OR [Sett] Is Null OR [Mese] Not In ('GEN', 'FEB', 'MAR', 'APR', 'MAG', 'GIU', 'LUG', 'AGO', 'SET', 'OTT', 'NOV', 'DIC') OR ([Sett] > 0 AND ([Mese] <> Choose(Month(DateAdd('d', 7 - Weekday(IIf([Dat] Is Null, DateSerial(2000, 1, 1), DateValue([Dat])), 2), IIf([Dat] Is Null, DateSerial(2000, 1, 1), DateValue([Dat])))), 'GEN', 'FEB', 'MAR', 'APR', 'MAG', 'GIU', 'LUG', 'AGO', 'SET', 'OTT', 'NOV', 'DIC') OR [Sett] <> Int(DateDiff('d', DateAdd('d', 1 - Weekday(DateSerial(Year(DateAdd('d', 7 - Weekday(IIf([Dat] Is Null, DateSerial(2000, 1, 1), DateValue([Dat])), 2), IIf([Dat] Is Null, DateSerial(2000, 1, 1), DateValue([Dat])))), Month(DateAdd('d', 7 - Weekday(IIf([Dat] Is Null, DateSerial(2000, 1, 1), DateValue([Dat])), 2), IIf([Dat] Is Null, DateSerial(2000, 1, 1), DateValue([Dat])))), 1), 2), DateSerial(Year(DateAdd('d', 7 - Weekday(IIf([Dat] Is Null, DateSerial(2000, 1, 1), DateValue([Dat])), 2), IIf([Dat] Is Null, DateSerial(2000, 1, 1), DateValue([Dat])))), Month(DateAdd('d', 7 - Weekday(IIf([Dat] Is Null, DateSerial(2000, 1, 1), DateValue([Dat])), 2), IIf([Dat] Is Null, DateSerial(2000, 1, 1), DateValue([Dat])))), 1)), IIf([Dat] Is Null, DateSerial(2000, 1, 1), DateValue([Dat]))) / 7) + 1))",
+    "display_columns": [
+      "ID",
+      "Dat",
+      "Mese",
+      "Sett",
+      "Diffusore"
+    ]
+  },
+  {
+    "type": "formula_condition",
+    "name": "DoppieQuote: Mese/Sett vs Dat",
+    "description": "Dat vuota, Mese/Sett vuoti o non coerenti con la settimana che contiene il giorno 1. Sett <= 0 = anticipo legittimo.",
+    "tag": "Datico",
+    "table": "DoppieQuote",
+    "formula": "[Dat] Is Null OR [Mese] Is Null OR [Sett] Is Null OR [Mese] Not In ('GEN', 'FEB', 'MAR', 'APR', 'MAG', 'GIU', 'LUG', 'AGO', 'SET', 'OTT', 'NOV', 'DIC') OR ([Sett] > 0 AND ([Mese] <> Choose(Month(DateAdd('d', 7 - Weekday(IIf([Dat] Is Null, DateSerial(2000, 1, 1), DateValue([Dat])), 2), IIf([Dat] Is Null, DateSerial(2000, 1, 1), DateValue([Dat])))), 'GEN', 'FEB', 'MAR', 'APR', 'MAG', 'GIU', 'LUG', 'AGO', 'SET', 'OTT', 'NOV', 'DIC') OR [Sett] <> Int(DateDiff('d', DateAdd('d', 1 - Weekday(DateSerial(Year(DateAdd('d', 7 - Weekday(IIf([Dat] Is Null, DateSerial(2000, 1, 1), DateValue([Dat])), 2), IIf([Dat] Is Null, DateSerial(2000, 1, 1), DateValue([Dat])))), Month(DateAdd('d', 7 - Weekday(IIf([Dat] Is Null, DateSerial(2000, 1, 1), DateValue([Dat])), 2), IIf([Dat] Is Null, DateSerial(2000, 1, 1), DateValue([Dat])))), 1), 2), DateSerial(Year(DateAdd('d', 7 - Weekday(IIf([Dat] Is Null, DateSerial(2000, 1, 1), DateValue([Dat])), 2), IIf([Dat] Is Null, DateSerial(2000, 1, 1), DateValue([Dat])))), Month(DateAdd('d', 7 - Weekday(IIf([Dat] Is Null, DateSerial(2000, 1, 1), DateValue([Dat])), 2), IIf([Dat] Is Null, DateSerial(2000, 1, 1), DateValue([Dat])))), 1)), IIf([Dat] Is Null, DateSerial(2000, 1, 1), DateValue([Dat]))) / 7) + 1))",
+    "display_columns": [
+      "ID",
+      "Dat",
+      "Mese",
+      "Sett",
+      "CanaleDQ",
+      "IDCanale",
+      "Diffusore"
+    ]
+  }
+]

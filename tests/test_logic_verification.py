@@ -2128,3 +2128,29 @@ class MonitorFlowTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class QualityPresetTests(unittest.TestCase):
+    """I preset con formule devono restare nel dialetto Access dell'ODBC."""
+
+    def _load(self, name):
+        path = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+                            "presets", name)
+        with open(path, encoding="utf-8") as fh:
+            return json.load(fh)
+
+    def test_calendar_formula_presets_use_access_dialect(self):
+        presets = self._load("coerenza_data.json")
+        self.assertEqual(len(presets), 5)
+        months = ["GEN", "FEB", "MAR", "APR", "MAG", "GIU",
+                  "LUG", "AGO", "SET", "OTT", "NOV", "DIC"]
+        for cond in presets:
+            formula = cond["formula"]
+            self.assertEqual(cond["type"], "formula_condition")
+            # I doppi apici sono parametri per il driver Access ODBC.
+            self.assertNotIn('"', formula, cond["name"])
+            self.assertIn("DateValue([Dat])", formula)
+            self.assertIn("Weekday(", formula)
+            self.assertIn("[Mese] Not In (", formula)
+            for month in months:
+                self.assertIn("'%s'" % month, formula)

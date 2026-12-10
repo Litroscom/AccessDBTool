@@ -51,3 +51,39 @@ Regola: `Tocc >= Trov`. Il controllo segnala le righe con `Trov > Tocc`
   `row_cross_column_check` con `ignore_nulls: true`.
 - Il report mostra ID, diffusore, data, mese/settimana, canale, cellula e i due
   valori, così la correzione in Access è immediata.
+
+## C) Coerenza Mese/Sett con Dat
+
+Preset: `presets/coerenza_data.json` (Casa-Quartiere, Fabbrica, Scuola, Sede,
+DoppieQuote). Tipo: `formula_condition` con formula in dialetto Access.
+
+Regola: la **settimana 1 è quella che contiene il giorno 1 del mese**; le
+settimane iniziano di lunedì. Quindi il mese di una data è il mese della
+domenica della sua settimana (se la settimana contiene il giorno 1, la domenica
+cade nel mese nuovo) e il numero è la distanza in settimane dal lunedì della
+settimana che contiene il giorno 1 di quel mese.
+
+Esempi validi: 15/09/2026 → SET 3; 28/09/2026 → OTT 1 (cavallo di mese);
+27/09/2026 → SET 4; 31/12/2026 → GEN 1; 27/12/2026 → DIC 4.
+
+Segnala:
+
+- `Dat` vuota;
+- `Mese` o `Sett` vuoti;
+- `Mese` non tra GEN…DIC;
+- con `Sett > 0`: `Mese` diverso da quello calcolato, oppure `Sett` diversa da
+  quella calcolata.
+
+**Anticipi**: `Sett <= 0` è un anticipo legittimo (le righe di fine novembre
+registrate a dicembre). Per queste righe il confronto Mese/Sett con la data non
+si applica e non vengono segnalate; restano segnalati `Dat` vuota e `Mese` fuori
+elenco. Questa è la scelta esplicita: non si tenta di indovinare se un anticipo
+sia "giusto" senza il calendario della stagione.
+
+**Ora della data**: la formula usa `DateValue([Dat])`, quindi l'eventuale ora
+non sposta la settimana.
+
+La formula usa solo funzioni Access disponibili via ODBC (`DateValue`, `IIf`,
+`Weekday`, `DateAdd`, `DateSerial`, `DateDiff`, `Choose`, `Int`, `Not In`) e
+**apici singoli** per le stringhe: i doppi apici nel dialetto ODBC del driver
+Access vengono interpretati come parametri e fanno fallire la query.
