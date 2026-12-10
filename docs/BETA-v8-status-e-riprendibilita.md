@@ -43,6 +43,7 @@ Se serve la console per i log: `"C:\Users\CO\AppData\Local\hermes\hermes-agent\v
 
 | Commit | Cosa |
 |---|---|
+| *(sessione 2026-12-10, feat/dq-iniziative)* | **Controlli qualità iniziative**: 5 preset (doppio inserimento a riga intera, Tocc>=Trov, coerenza Mese/Sett con Dat, Mura/Generali, fabbriche del sindacato), `duplicate_check` esteso con `compare_all_columns`, UI `DuplicateBuilder` con "Confronta tutta la riga", formule Access per data e regole Fabbrica, fixture sintetica con oracoli SQL. Dettagli: `docs/VERIFICA_QUALITA_INIZIATIVE.md` |
 | *(sessione 2026-12-10)* | **Debug + verifica IDCanale DQ**: baseline test (122 unit + 24 smoke), avvio app pulito, fix `ConditionSaveDialog` (wait_window) con test di regressione, `CrossTableBuilder` ora usa l'editor a gruppi (OR/parentesi) come gli altri builder — prima i filtri OR venivano appiattiti a AND e i gruppi persi al reload. Nuove 5 condizioni in `presets/verifica_dq_iniziative.json` (4 famiglie + 0/NULL) e `tests/verify_dq_iniziative.py` con fixture sintetica e oracolo SQL indipendente. Dettagli: `docs/VERIFICA_DQ_INIZIATIVE.md` |
 | `6acdf26` | **Gruppi/parentesi + anteprima live**: `MultiConditionBuilder` con gruppi espliciti (connettore AND/OR tra gruppi) e anteprima della formula con le parentesi reali; formato condizioni nidificato `{"logic", "conditions"}` supportato da SQL, filtro Python, descrizioni, sostituzione massiva e colonne; flat = un solo gruppo (retrocompatibile). Nuovo modulo condiviso `condition_logic.py`. 141 test OK |
 | *(sessione 2026-08-26)* | **Build portable rigenerata e collaudata** (exe avviato/chiuso pulito, ttkbootstrap+asset inclusi) e copiata sul Desktop; **prima sessione su DB reale**: l'utente ha trovato un caso di precedenza AND/OR (SE A=X OR A=Y OR A=Z AND B=1 → B=0 inclusi) che ha motivato gruppi+anteprima; primo feedback: funziona |
@@ -61,9 +62,9 @@ Se serve la console per i log: `"C:\Users\CO\AppData\Local\hermes\hermes-agent\v
 
 ## 🧪 STATO DEI TEST
 
-- **`tests/test_logic_verification.py`: 122 test, tutti OK**
+- **`tests/test_logic_verification.py`: 131 test, tutti OK**
   (sessione 2026-12-10, Python 3.14 + pyodbc 5.3).
-- **`tests/smoke_qa.py`: 24/24 OK** (richiede la root persistente di modulo già in place).
+- **`tests/smoke_qa.py`: 26/26 OK** (richiede la root persistente di modulo già in place).
 - **`tests/verify_dq_iniziative.py`**: fixture sintetica OK (4 orfani per
   famiglia, 2 casi 0/NULL, 1 caso nascosto dall'unione).
 - **E2E manuale (finestra nascosta): 13/13 OK** — 15/15 builder creati con

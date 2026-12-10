@@ -103,3 +103,26 @@ python tests/verify_dq_iniziative.py
 Lo script crea una fixture `.accdb` sintetica (nessun dato reale), esegue le
 condizioni con lo stesso motore dell'app e confronta i conteggi con un oracolo
 SQL indipendente.
+
+## Controlli qualità sulle iniziative
+
+Preset pronti (importabili da Gestione Condizioni):
+
+- `presets/doppio_inserimento.json` — righe identiche in tutti i campi tranne
+  ID, con entrambe le righe e il gruppo nel report;
+- `presets/tocc_trov.json` — Tocc non inferiore a Trov (Casa-Quartiere);
+- `presets/coerenza_data.json` — Mese/Sett coerenti con Dat, anticipi esclusi;
+- `presets/mura_generali.json` — Mura alle Generali tre torri deve essere
+  interna;
+- `presets/fabbriche_sindacato.json` — fabbriche del sindacato devono essere
+  esterne.
+
+Scelte su NULL, anticipi e colonne escluse: `docs/VERIFICA_QUALITA_INIZIATIVE.md`.
+
+```bat
+python tests/verify_qualita_iniziative.py
+python tests/verify_qualita_iniziative.py --export-dir presets
+```
+
+La fixture `.accdb` è sintetica (nessun dato reale) e ogni controllo viene
+confrontato con un oracolo SQL indipendente.

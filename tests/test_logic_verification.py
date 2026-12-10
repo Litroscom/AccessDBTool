@@ -2162,3 +2162,12 @@ class QualityPresetTests(unittest.TestCase):
         self.assertIn("UCase(Trim([Diffusore])) = 'MURA'", formula)
         self.assertIn("UCase(Trim([Fabbrica])) = 'GENERALI TRE TORRI'", formula)
         self.assertIn("([Tipo] <> 1 OR [Tipo] Is Null)", formula)
+
+    def test_sindacato_formula_filters_destination_and_null_tipo(self):
+        cond = self._load("fabbriche_sindacato.json")[0]
+        formula = cond["formula"]
+        self.assertNotIn('"', formula)
+        self.assertIn("([Tipo] <> 0 OR [Tipo] Is Null)", formula)
+        self.assertIn("[ElencoFabbriche]", formula)
+        self.assertIn("UCase(Trim(e.[Fabbrica])) = UCase(Trim(f.[Fabbrica]))", formula)
+        self.assertIn("UCase(Trim(e.[TipoFabb])) = 'C'", formula)

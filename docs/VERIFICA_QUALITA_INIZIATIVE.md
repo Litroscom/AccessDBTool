@@ -105,3 +105,38 @@ righe con `Tipo` diverso da 1 **o NULL**.
   dopo aver visto i dati reali.
 - Il controllo non guarda `ElencoFabbriche`: la regola vale per nome e
   diffusore, indipendentemente dalla presenza in elenco.
+
+## E) Fabbriche del sindacato devono essere esterne
+
+Preset: `presets/fabbriche_sindacato.json` (Fabbrica). Tipo: `formula_condition`.
+
+Regola: ogni riga di `Fabbrica` il cui nome compare in `ElencoFabbriche` con
+`TipoFabb = 'C'` deve avere `Tipo = 0` (esterna). Sono segnalate le righe con
+`Tipo` diverso da 0 **o NULL**.
+
+Scelte:
+
+- **Confronto nomi**: `UCase(Trim(...))` su entrambi i lati del collegamento
+  `Fabbrica.Fabbrica = ElencoFabbriche.Fabbrica`; quindi maiuscole/minuscole e
+  spazi ai bordi non contano.
+- **TipoFabb**: confronto con `UCase(Trim(e.TipoFabb)) = 'C'`; anche `'c'`
+  minuscolo corrisponde.
+- **Duplicati in ElencoFabbriche**: se lo stesso nome compare più volte, basta
+  una riga con `TipoFabb = 'C'` perché la fabbrica sia sindacale. Una riga
+  duplicata con tipo diverso non la nasconde.
+- **Fabbrica assente dall'elenco**: non viene segnalata (non c'è prova che sia
+  del sindacato).
+- **Tipo NULL**: segnalato, perché la regola richiede esplicitamente 0.
+
+Perché una formula e non `cross_table_existence`: quel tipo sa selezionare le
+righe che hanno una corrispondenza (`dest_logic = NESSUNA`), ma **non** filtra
+la tabella di destinazione su `TipoFabb` e non normalizza il testo del
+collegamento. `linked_table_intersection` ha i filtri di destinazione ma il join
+è un `=` secco, senza `Trim`. La formula risolve entrambe le cose senza
+modificare un tipo condiviso e senza toccare i suoi test. Se in futuro servirà
+un controllo visuale dedicato, la formula è il riferimento esatto della regola.
+
+Limite noto: il collegamento è per nome esatto (a meno di maiuscole/spazi). Se
+in `ElencoFabbriche` il nome è abbreviato o diverso, la fabbrica non viene
+riconosciuta e non scatta; non è un falso positivo, ma un caso da verificare a
+mano.

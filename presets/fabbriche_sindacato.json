@@ -1,0 +1,19 @@
+[
+  {
+    "type": "formula_condition",
+    "name": "Fabbrica: sindacato deve essere esterna",
+    "description": "Ogni Fabbrica presente in ElencoFabbriche con TipoFabb = 'C' deve avere Tipo = 0 (esterna). Confronto senza maiuscole/spazi; Tipo diverso da 0 o NULL viene segnalato; fabbrica assente dall'elenco non viene segnalata.",
+    "tag": "Datico",
+    "table": "Fabbrica",
+    "formula": "([Tipo] <> 0 OR [Tipo] Is Null) AND [ID] In (SELECT f.[ID] FROM [Fabbrica] AS f INNER JOIN [ElencoFabbriche] AS e ON UCase(Trim(e.[Fabbrica])) = UCase(Trim(f.[Fabbrica])) WHERE UCase(Trim(e.[TipoFabb])) = 'C')",
+    "display_columns": [
+      "ID",
+      "Diffusore",
+      "Fabbrica",
+      "Tipo",
+      "Dat",
+      "Mese",
+      "Sett"
+    ]
+  }
+]
