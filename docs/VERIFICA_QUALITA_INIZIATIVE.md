@@ -108,6 +108,10 @@ righe con `Tipo` diverso da 1 **o NULL**.
   dopo aver visto i dati reali.
 - Il controllo non guarda `ElencoFabbriche`: la regola vale per nome e
   diffusore, indipendentemente dalla presenza in elenco.
+- Perché non `dependent_condition_check`: quel tipo costruisce
+  `SE ... AND NOT (...)`; con `Tipo` NULL il conseguente è NULL e la negazione
+  resta NULL, quindi la riga non verrebbe segnalata. La formula con
+  `[Tipo] <> 1 OR [Tipo] Is Null` copre esplicitamente il caso richiesto.
 
 ## E) Fabbriche del sindacato devono essere esterne
 
