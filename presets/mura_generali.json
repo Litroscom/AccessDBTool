@@ -1,0 +1,19 @@
+[
+  {
+    "type": "formula_condition",
+    "name": "Fabbrica: Mura a Generali tre torri interna",
+    "description": "Se Diffusore e' 'Mura' e Fabbrica e' 'Generali tre torri', Tipo deve essere 1 (interna). Confronto senza maiuscole/spazi ai bordi; Tipo diverso da 1 o NULL viene segnalato.",
+    "tag": "Datico",
+    "table": "Fabbrica",
+    "formula": "UCase(Trim([Diffusore])) = 'MURA' AND UCase(Trim([Fabbrica])) = 'GENERALI TRE TORRI' AND ([Tipo] <> 1 OR [Tipo] Is Null)",
+    "display_columns": [
+      "ID",
+      "Diffusore",
+      "Fabbrica",
+      "Tipo",
+      "Dat",
+      "Mese",
+      "Sett"
+    ]
+  }
+]

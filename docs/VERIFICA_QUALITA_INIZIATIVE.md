@@ -87,3 +87,21 @@ La formula usa solo funzioni Access disponibili via ODBC (`DateValue`, `IIf`,
 `Weekday`, `DateAdd`, `DateSerial`, `DateDiff`, `Choose`, `Int`, `Not In`) e
 **apici singoli** per le stringhe: i doppi apici nel dialetto ODBC del driver
 Access vengono interpretati come parametri e fanno fallire la query.
+
+## D) Mura alle Generali tre torri deve essere interna
+
+Preset: `presets/mura_generali.json` (Fabbrica). Tipo: `formula_condition`.
+
+Regola: se `Diffusore` è **esattamente** `Mura` e `Fabbrica` è **esattamente**
+`Generali tre torri`, allora `Tipo` deve essere `1` (interna). Sono segnalate le
+righe con `Tipo` diverso da 1 **o NULL**.
+
+- **Confronto testo**: `UCase(Trim(...))`, quindi senza distinzione tra
+  maiuscole/minuscole e senza spazi ai bordi (es. `" mura "` corrisponde).
+- **Limite noto**: l'uguaglianza è esatta sul contenuto del campo. Se in
+  `Diffusore` c'è anche il nome proprio (es. `Mura Mario`), la regola **non
+  scatta**. È il comportamento richiesto per poterlo proporre all'utente: se il
+  campo contiene sempre il nome, la condizione va raffinata (es. `LIKE 'Mura*'`)
+  dopo aver visto i dati reali.
+- Il controllo non guarda `ElencoFabbriche`: la regola vale per nome e
+  diffusore, indipendentemente dalla presenza in elenco.

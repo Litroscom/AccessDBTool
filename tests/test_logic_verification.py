@@ -2154,3 +2154,11 @@ class QualityPresetTests(unittest.TestCase):
             self.assertIn("[Mese] Not In (", formula)
             for month in months:
                 self.assertIn("'%s'" % month, formula)
+
+    def test_mura_formula_uses_trim_case_and_flags_null_tipo(self):
+        cond = self._load("mura_generali.json")[0]
+        formula = cond["formula"]
+        self.assertNotIn('"', formula)
+        self.assertIn("UCase(Trim([Diffusore])) = 'MURA'", formula)
+        self.assertIn("UCase(Trim([Fabbrica])) = 'GENERALI TRE TORRI'", formula)
+        self.assertIn("([Tipo] <> 1 OR [Tipo] Is Null)", formula)
