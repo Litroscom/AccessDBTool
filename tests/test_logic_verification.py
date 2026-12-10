@@ -669,6 +669,23 @@ class ConditionExecutorSmokeTests(unittest.TestCase):
         })
         self.assertEqual(result["count"], 1)
 
+    def test_row_cross_column_tocc_trov_ignores_nulls(self):
+        db = FakeDB()
+        db.queue_fetch(["ID", "Tocc", "Trov"], [[7, 5, 10]])
+        result = ConditionExecutor(db).run({
+            "type": "row_cross_column_check",
+            "table": "Casa-Quartiere",
+            "left_column": "Tocc",
+            "operator": ">=",
+            "right_column": "Trov",
+            "ignore_nulls": True,
+            "display_columns": ["ID", "Tocc", "Trov"],
+        })
+        self.assertEqual(result["count"], 1)
+        sql = db.fetch_calls[0][0]
+        self.assertIn("[Tocc] < [Trov]", sql)
+        self.assertIn("[Tocc] IS NOT NULL AND [Trov] IS NOT NULL", sql)
+
     def test_lookup_validation_ignores_empty_values(self):
         db = FakeDB()
         db.queue_fetch(["Code"], [[""], ["  "], ["X"], ["A"]])

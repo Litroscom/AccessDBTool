@@ -35,3 +35,19 @@ Scelte:
 Il motore usa `duplicate_check` con `compare_all_columns: true`: il confronto
 avviene su tutte le colonne restituite da `SELECT *`, quindi si adatta alla
 struttura del database senza elenchi hardcoded.
+
+## B) Tocc non inferiore a Trov
+
+Preset: `presets/tocc_trov.json` (Casa-Quartiere).
+
+Regola: `Tocc >= Trov`. Il controllo segnala le righe con `Trov > Tocc`
+(equivalentemente `Tocc < Trov`).
+
+- **Tabelle**: dallo schema export solo `Casa-Quartiere` ha entrambe le colonne
+  (`Tocc`, `Trov`); le altre tabelle iniziative non le hanno. Per questo c'è una
+  sola condizione.
+- **NULL**: se `Tocc` o `Trov` è vuoto la riga **non** viene segnalata: senza
+  entrambi i valori non c'è una violazione dimostrabile. È il comportamento di
+  `row_cross_column_check` con `ignore_nulls: true`.
+- Il report mostra ID, diffusore, data, mese/settimana, canale, cellula e i due
+  valori, così la correzione in Access è immediata.

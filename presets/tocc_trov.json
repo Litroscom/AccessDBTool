@@ -1,0 +1,24 @@
+[
+  {
+    "type": "row_cross_column_check",
+    "name": "Casa-Quartiere: Tocc < Trov",
+    "description": "Tocc non puo' essere inferiore a Trov. Le righe con Tocc o Trov vuoti non vengono segnalate (servono entrambi i valori).",
+    "tag": "Datico",
+    "table": "Casa-Quartiere",
+    "left_column": "Tocc",
+    "operator": ">=",
+    "right_column": "Trov",
+    "ignore_nulls": true,
+    "display_columns": [
+      "ID",
+      "Diffusore",
+      "Dat",
+      "Mese",
+      "Sett",
+      "CanaleAtt",
+      "Cellula",
+      "Tocc",
+      "Trov"
+    ]
+  }
+]
