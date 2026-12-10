@@ -4,7 +4,10 @@ Controlli:
   A) doppio inserimento: righe identiche su tutti i campi tranne ID;
   B) Tocc >= Trov (solo Casa-Quartiere: e' l'unica tabella con le due colonne);
   C) coerenza Mese/Sett con Dat (settimana che contiene il giorno 1; Sett <= 0
-     sono anticipi legittimi e non vengono segnalati).
+     sono anticipi legittimi e non vengono segnalati);
+  D) Mura alle Generali tre torri deve essere interna (Tipo = 1);
+  E) fabbriche con TipoFabb = 'C' in ElencoFabbriche devono essere esterne
+     (Tipo = 0).
 
 Nessun database reale viene aperto: la fixture .accdb e' creata da zero in
 Temp con dati inventati. Ogni controllo viene eseguito con lo stesso motore
