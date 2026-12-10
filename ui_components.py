@@ -6,6 +6,7 @@ import logging
 from decimal import Decimal
 from datetime import datetime
 import constants
+import condition_logic
 
 logger = logging.getLogger("AccessDBTool.UIComponents")
 
@@ -96,7 +97,7 @@ def attach_alt_shortcut(widget, letter, command=None):
 
     widget.bind_all(f"<Alt-{shortcut}>", _handler, add="+")
 
-class ColumnSelector(ttk.LabelFrame):
+class ColumnSelector(ttk.Labelframe):
     def __init__(self, parent, text="Colonne da visualizzare nel report"):
         super().__init__(parent, text=text, padding=5)
         self.col_vars = {}
@@ -142,14 +143,221 @@ class ColumnSelector(ttk.LabelFrame):
             var.set(False)
 
 
-class MultiConditionBuilder(ttk.LabelFrame):
+class _ConditionGroupEditor(ttk.Frame):
+    """Editor di condizioni a gruppi (parentesi) con anteprima live.
+
+    Ogni gruppo è un riquadro (una "parentesi"): le righe interne si uniscono
+    con AND/OR, i gruppi tra loro con il connettore AND/OR mostrato sopra ogni
+    gruppo successivo al primo. Sotto, un'anteprima live mostra la formula
+    esattamente come verrà valutata (stessa precedenza SQL: AND prima di OR).
+    """
+
+    def __init__(self, parent, db, get_table, add_label="+ Aggiungi condizione",
+                 remove_label="- Rimuovi ultima", preview_label="Verrà valutato come:"):
+        super().__init__(parent)
+        self.db = db
+        self.get_table = get_table
+        self._add_label = add_label
+        self._preview_label = preview_label
+        self.groups = []  # {"frame", "conn_frame", "conn_var", "rows", "rows_frame"}
+        self.rows = []    # lista piatta di tutte le righe (compatibilità)
+
+        self._groups_container = ttk.Frame(self)
+        self._groups_container.pack(fill=tk.X)
+
+        btns = ttk.Frame(self)
+        btns.pack(fill=tk.X, pady=(2, 0))
+        ttk.Button(btns, text=add_label, command=self.add_row).pack(side=tk.LEFT, padx=2)
+        ttk.Button(btns, text=remove_label, command=self.remove_last_row).pack(side=tk.LEFT, padx=2)
+        ttk.Button(btns, text="+ Aggiungi gruppo (parentesi)",
+                   command=self.add_group).pack(side=tk.LEFT, padx=2)
+        ttk.Button(btns, text="- Rimuovi ultimo gruppo",
+                   command=self.remove_last_group).pack(side=tk.LEFT, padx=2)
+
+        self.preview_var = tk.StringVar()
+        ttk.Label(self, textvariable=self.preview_var, font=("Segoe UI", 8, "italic"),
+                  foreground="#555555", wraplength=560, justify=tk.LEFT).pack(fill=tk.X, pady=(4, 0))
+
+        self._new_group()
+        self._refresh_preview()
+
+    # --- Gruppi ---
+
+    def _new_group(self):
+        conn_frame, conn_var = None, None
+        if self.groups:
+            conn_frame = ttk.Frame(self._groups_container)
+            conn_frame.pack(fill=tk.X, pady=(6, 0))
+            conn_var = tk.StringVar(value="AND")
+            ttk.Combobox(conn_frame, textvariable=conn_var, values=constants.LOGIC_OPS,
+                         state="readonly", width=5).pack(side=tk.LEFT, padx=2)
+            ttk.Label(conn_frame, text="con il gruppo precedente",
+                      foreground="gray", font=("Segoe UI", 8)).pack(side=tk.LEFT)
+            conn_var.trace_add("write", self._on_var_changed)
+        grp_frame = ttk.Labelframe(self._groups_container, padding=4)
+        grp_frame.pack(fill=tk.X, pady=(0, 2))
+        rows_frame = ttk.Frame(grp_frame)
+        rows_frame.pack(fill=tk.X)
+        group = {"frame": grp_frame, "conn_frame": conn_frame,
+                 "conn_var": conn_var, "rows": [], "rows_frame": rows_frame}
+        self.groups.append(group)
+        self._renumber()
+        return group
+
+    def _renumber(self):
+        for i, g in enumerate(self.groups):
+            g["frame"].configure(text=f"Gruppo {i + 1}")
+
+    def add_group(self):
+        self._new_group()
+        self._refresh_preview()
+
+    def remove_last_group(self):
+        if len(self.groups) <= 1:
+            return
+        group = self.groups.pop()
+        for row in group["rows"]:
+            self.rows.remove(row)
+        group["frame"].destroy()
+        if group["conn_frame"] is not None:
+            group["conn_frame"].destroy()
+        self._renumber()
+        self._refresh_preview()
+
+    # --- Righe ---
+
+    def add_row(self, col="", op="", val=""):
+        group = self.groups[-1]
+        idx = len(group["rows"])
+        frame = ttk.Frame(group["rows_frame"])
+        frame.pack(fill=tk.X, pady=2)
+        logic_var = tk.StringVar(value="AND")
+        if idx > 0:
+            ttk.Combobox(frame, textvariable=logic_var, values=constants.LOGIC_OPS,
+                         state="readonly", width=5).pack(side=tk.LEFT, padx=2)
+        else:
+            ttk.Label(frame, text="SE   ", width=5).pack(side=tk.LEFT, padx=2)
+        table = self.get_table()
+        cols = self.db.columns(table) if table and self.db else []
+        col_var = tk.StringVar()
+        col_combo = ttk.Combobox(frame, textvariable=col_var, values=cols,
+                                 state="readonly", width=20)
+        col_combo.pack(side=tk.LEFT, padx=2)
+        op_var = tk.StringVar()
+        ops = [k + "  (" + v + ")" for k, v in constants.OPERATORS.items()]
+        ttk.Combobox(frame, textvariable=op_var, values=ops,
+                     state="readonly", width=22).pack(side=tk.LEFT, padx=2)
+        val_var = tk.StringVar(value=val)
+        ttk.Entry(frame, textvariable=val_var, width=20).pack(side=tk.LEFT, padx=2)
+        row_data = {
+            "frame": frame, "logic": logic_var, "column": col_var,
+            "operator": op_var, "value": val_var, "col_combo": col_combo,
+            "group": group,
+        }
+        group["rows"].append(row_data)
+        self.rows.append(row_data)
+        for var in (col_var, op_var, val_var, logic_var):
+            var.trace_add("write", self._on_var_changed)
+        self._refresh_preview()
+        return row_data
+
+    def remove_last_row(self):
+        if self.groups:
+            group = self.groups[-1]
+            if group["rows"]:
+                row = group["rows"].pop()
+                self.rows.remove(row)
+                row["frame"].destroy()
+            elif len(self.groups) > 1:
+                self.remove_last_group()
+                return
+        self._refresh_preview()
+
+    # --- Anteprima live ---
+
+    def _on_var_changed(self, *_args):
+        self._refresh_preview()
+
+    def _refresh_preview(self):
+        try:
+            conds = self.get_conditions()
+        except Exception:
+            conds = None
+        text = ""
+        if conds:
+            text = self._preview_label + "  " + condition_logic.describe_conditions(conds)
+        self.preview_var.set(text)
+
+    # --- Condizioni (dentro/fuori) ---
+
+    def _get_conditions_from_rows(self, row_store):
+        conditions = []
+        for row in row_store:
+            col = row["column"].get()
+            op_full = row["operator"].get()
+            val = row["value"].get()
+            logic = row["logic"].get()
+            if not col or not op_full:
+                continue
+            op = op_full.split("  (")[0]
+            conditions.append({
+                "column": col, "operator": op,
+                "value": val, "logic": logic,
+            })
+        return conditions
+
+    def get_conditions(self):
+        """Formato piatto se c'è un solo gruppo, altrimenti gruppi espliciti."""
+        out = []
+        for i, group in enumerate(self.groups):
+            conds = self._get_conditions_from_rows(group["rows"])
+            if not conds:
+                continue
+            logic = "AND"
+            if i > 0 and group["conn_var"] is not None:
+                logic = group["conn_var"].get() or "AND"
+            out.append({"logic": logic, "conditions": conds})
+        if not out:
+            return []
+        if len(out) == 1:
+            return out[0]["conditions"]
+        return out
+
+    def set_conditions(self, conditions):
+        for group in list(self.groups):
+            for row in group["rows"]:
+                row["frame"].destroy()
+            group["frame"].destroy()
+            if group["conn_frame"] is not None:
+                group["conn_frame"].destroy()
+        self.groups = []
+        self.rows = []
+        for gdata in condition_logic.normalize_groups(conditions or []):
+            group = self._new_group()
+            if group["conn_var"] is not None:
+                group["conn_var"].set(str(gdata.get("logic", "AND") or "AND").upper())
+            for cond in gdata["conditions"]:
+                row = self.add_row()
+                row["column"].set(cond.get("column", ""))
+                op = cond.get("operator", "=")
+                desc = constants.OPERATORS.get(op, "")
+                row["operator"].set(op + "  (" + desc + ")" if desc else op)
+                row["value"].set(cond.get("value", ""))
+                row["logic"].set(cond.get("logic", "AND"))
+        if not self.groups:
+            self._new_group()
+        self._refresh_preview()
+
+    def clear(self):
+        self.set_conditions([])
+
+
+class MultiConditionBuilder(ttk.Labelframe):
     def __init__(self, parent, db, on_table_change=None, title="Condizioni (AND/OR)",
                  show_conditions=True, show_table=True):
         super().__init__(parent, text=title, padding=5)
         self.db = db
         self.on_table_change = on_table_change
-        self.condition_rows = []
-        self.exclude_rows = []
         self._show_conditions = show_conditions
         self._show_table = show_table
         
@@ -173,19 +381,24 @@ class MultiConditionBuilder(ttk.LabelFrame):
             self.cmb_table = None
         
         self._current_table = ""
-        self._rows_frame = ttk.Frame(self)
-        self._rows_frame.pack(fill=tk.X, pady=4)
-        btn_frame = ttk.Frame(self)
-        btn_frame.pack(fill=tk.X)
+
+        # --- Condizioni (gruppi con parentesi + anteprima live) ---
+        self._cond_editor = _ConditionGroupEditor(
+            self, db, lambda: self.var_table.get(),
+            add_label="+ Aggiungi condizione",
+            remove_label="- Rimuovi ultima",
+            preview_label="Verrà valutato come:")
         if show_conditions:
-            ttk.Button(btn_frame, text="+ Aggiungi condizione", command=self._add_row).pack(side=tk.LEFT, padx=4)
-            ttk.Button(btn_frame, text="- Rimuovi ultima", command=self._remove_last).pack(side=tk.LEFT, padx=4)
+            self._cond_editor.pack(fill=tk.X, pady=4)
+        else:
+            # Modalità solo-esclusioni: nascondi la sezione conditions
+            self._cond_editor.pack_forget()
+
+        # --- Esclusioni ---
+        if show_conditions:
             ttk.Separator(self, orient="horizontal").pack(fill=tk.X, pady=(8, 6))
             excl_title = "Esclusioni (opzionale)"
         else:
-            # Modalità solo-esclusioni: nascondi la sezione conditions
-            self._rows_frame.pack_forget()
-            btn_frame.pack_forget()
             excl_title = "Esclusioni"
         excl_hdr = ttk.Frame(self)
         excl_hdr.pack(fill=tk.X)
@@ -196,21 +409,27 @@ class MultiConditionBuilder(ttk.LabelFrame):
             foreground="gray",
             font=("Segoe UI", 8, "italic"),
         ).pack(side=tk.LEFT)
-        self._exclude_rows_frame = ttk.Frame(self)
-        self._exclude_rows_frame.pack(fill=tk.X, pady=4)
-        excl_btn_frame = ttk.Frame(self)
-        excl_btn_frame.pack(fill=tk.X)
-        ttk.Button(excl_btn_frame, text="+ Aggiungi esclusione", command=self._add_exclude_row).pack(side=tk.LEFT, padx=4)
-        ttk.Button(excl_btn_frame, text="- Rimuovi ultima esclusione", command=self._remove_last_exclude).pack(side=tk.LEFT, padx=4)
+        self._excl_editor = _ConditionGroupEditor(
+            self, db, lambda: self.var_table.get(),
+            add_label="+ Aggiungi esclusione",
+            remove_label="- Rimuovi ultima esclusione",
+            preview_label="Verranno esclusi:")
+        self._excl_editor.pack(fill=tk.X, pady=4)
+
+    @property
+    def condition_rows(self):
+        """Lista piatta delle righe condizione (compatibilità)."""
+        return self._cond_editor.rows
+
+    @property
+    def exclude_rows(self):
+        """Lista piatta delle righe esclusione (compatibilità)."""
+        return self._excl_editor.rows
 
     def _on_table_sel(self, _evt=None):
         self._current_table = self.var_table.get()
         cols = self.db.columns(self._current_table) if self._current_table and self.db else []
-        for row in self.condition_rows:
-            row["col_combo"]["values"] = cols
-            if row["column"].get() and row["column"].get() not in cols:
-                row["column"].set("")
-        for row in self.exclude_rows:
+        for row in self.condition_rows + self.exclude_rows:
             row["col_combo"]["values"] = cols
             if row["column"].get() and row["column"].get() not in cols:
                 row["column"].set("")
@@ -220,97 +439,34 @@ class MultiConditionBuilder(ttk.LabelFrame):
         self.var_table.set(table)
         self._on_table_sel()
 
-    def _create_row(self, row_store, parent_frame):
-        idx = len(row_store)
-        frame = ttk.Frame(parent_frame)
-        frame.pack(fill=tk.X, pady=2)
-        logic_var = tk.StringVar(value="AND")
-        if idx > 0:
-            ttk.Combobox(frame, textvariable=logic_var, values=constants.LOGIC_OPS,
-                         state="readonly", width=5).pack(side=tk.LEFT, padx=2)
-        else:
-            ttk.Label(frame, text="SE   ", width=5).pack(side=tk.LEFT, padx=2)
-        col_var = tk.StringVar()
-        cols = self.db.columns(self._current_table) if self._current_table else []
-        col_combo = ttk.Combobox(frame, textvariable=col_var, values=cols,
-                                  state="readonly", width=20)
-        col_combo.pack(side=tk.LEFT, padx=2)
-        op_var = tk.StringVar()
-        ops = [k + "  (" + v + ")" for k, v in constants.OPERATORS.items()]
-        ttk.Combobox(frame, textvariable=op_var, values=ops,
-                     state="readonly", width=22).pack(side=tk.LEFT, padx=2)
-        val_var = tk.StringVar()
-        ttk.Entry(frame, textvariable=val_var, width=20).pack(side=tk.LEFT, padx=2)
-        row_data = {
-            "frame": frame, "logic": logic_var, "column": col_var,
-            "operator": op_var, "value": val_var, "col_combo": col_combo,
-        }
-        row_store.append(row_data)
-        return row_data
-
     def _add_row(self):
-        self._create_row(self.condition_rows, self._rows_frame)
+        return self._cond_editor.add_row()
 
     def _add_exclude_row(self):
-        self._create_row(self.exclude_rows, self._exclude_rows_frame)
+        return self._excl_editor.add_row()
 
     def _remove_last(self):
-        self._remove_last_from(self.condition_rows)
+        self._cond_editor.remove_last_row()
 
     def _remove_last_exclude(self):
-        self._remove_last_from(self.exclude_rows)
-
-    def _remove_last_from(self, row_store):
-        if row_store:
-            row = row_store.pop()
-            row["frame"].destroy()
+        self._excl_editor.remove_last_row()
 
     def validate(self):
         if not self.var_table.get():
             return False, "Selezionare una Tabella Sorgente."
         return True, ""
 
-    def _get_conditions_from_rows(self, row_store):
-        conditions = []
-        for row in row_store:
-            col = row["column"].get()
-            op_full = row["operator"].get()
-            val = row["value"].get()
-            logic = row["logic"].get()
-            if not col or not op_full:
-                continue
-            op = op_full.split("  (")[0]
-            conditions.append({
-                "column": col, "operator": op,
-                "value": val, "logic": logic,
-            })
-        return conditions
-
     def get_conditions(self):
-        return self._get_conditions_from_rows(self.condition_rows)
+        return self._cond_editor.get_conditions()
 
     def get_exclude_conditions(self):
-        return self._get_conditions_from_rows(self.exclude_rows)
-
-    def _set_rows(self, row_store, conditions, add_callback):
-        for row in row_store:
-            row["frame"].destroy()
-        row_store.clear()
-        for cond in conditions:
-            add_callback()
-            row = row_store[-1]
-            row["column"].set(cond.get("column", ""))
-            op = cond.get("operator", "=")
-            desc = constants.OPERATORS.get(op, "")
-            row["operator"].set(op + "  (" + desc + ")" if desc else op)
-            row["value"].set(cond.get("value", ""))
-            row["logic"].set(cond.get("logic", "AND"))
+        return self._excl_editor.get_conditions()
 
     def set_conditions(self, conditions):
-        self._set_rows(self.condition_rows, conditions, self._add_row)
+        self._cond_editor.set_conditions(conditions)
 
     def set_exclude_conditions(self, conditions):
-        self._set_rows(self.exclude_rows, conditions, self._add_exclude_row)
+        self._excl_editor.set_conditions(conditions)
 
     def _default_exclusion_column(self):
         cols = self.db.columns(self._current_table) if self._current_table and self.db else []
@@ -375,7 +531,7 @@ class MultiConditionBuilder(ttk.LabelFrame):
                 cond.get("operator", "").upper(),
                 str(cond.get("value", "")).strip().upper(),
             )
-            for cond in self.get_exclude_conditions()
+            for cond in condition_logic.iter_flat(self.get_exclude_conditions())
         }
         count = 0
         for value in values:
@@ -391,7 +547,8 @@ class MultiConditionBuilder(ttk.LabelFrame):
             desc = constants.OPERATORS.get("=", "")
             row["operator"].set("=  (" + desc + ")" if desc else "=")
             row["value"].set(sval)
-            row["logic"].set("AND" if len(self.exclude_rows) == 1 else "OR")
+            last_group = self._excl_editor.groups[-1]
+            row["logic"].set("AND" if len(last_group["rows"]) == 1 else "OR")
             existing.add(key)
             count += 1
         return count
@@ -415,12 +572,8 @@ class MultiConditionBuilder(ttk.LabelFrame):
         self.set_exclude_conditions(exclude_conditions or [])
 
     def clear(self):
-        for row in self.condition_rows:
-            row["frame"].destroy()
-        self.condition_rows = []
-        for row in self.exclude_rows:
-            row["frame"].destroy()
-        self.exclude_rows = []
+        self._cond_editor.clear()
+        self._excl_editor.clear()
 
 
 class ConditionSaveDialog(tk.Toplevel):
@@ -472,7 +625,7 @@ class ConditionSaveDialog(tk.Toplevel):
         self.txt_desc.pack(fill=tk.BOTH, expand=True, pady=5)
         self.txt_desc.insert("1.0", default_desc)
 
-        reminder_box = ttk.LabelFrame(frame, text="Promemoria Aggiornamento Periodo", padding=10)
+        reminder_box = ttk.Labelframe(frame, text="Promemoria Aggiornamento Periodo", padding=10)
         reminder_box.pack(fill=tk.X, pady=(12, 0))
         self.var_periodic_review_enabled = tk.BooleanVar(value=bool(initial_periodic_review_enabled))
         self.chk_periodic_review = ttk.Checkbutton(
@@ -1381,7 +1534,7 @@ class FormulaBuilder(ttk.Frame):
         self.on_table_change = on_table_change
         
         # --- Sezione Aiuti / Costruttore Guidato ---
-        help_frm = ttk.LabelFrame(self, text="Tabella Sorgente e Aiuti Composizione SQL", padding=5)
+        help_frm = ttk.Labelframe(self, text="Tabella Sorgente e Aiuti Composizione SQL", padding=5)
         help_frm.pack(fill=tk.X, pady=(0, 10))
         
         r1 = ttk.Frame(help_frm)
@@ -1443,7 +1596,7 @@ class FormulaBuilder(ttk.Frame):
         # --- Esclusioni record (falsi positivi) ---
         # I record che soddisfano queste condizioni non vengono segnalati.
         # Alimentate anche dal tasto destro "Aggiungi a Esclusioni" sui risultati.
-        excl_frm = ttk.LabelFrame(self, text="Esclusioni record (falsi positivi)", padding=6)
+        excl_frm = ttk.Labelframe(self, text="Esclusioni record (falsi positivi)", padding=6)
         excl_frm.pack(fill=tk.X, pady=(8, 0))
         ttk.Label(excl_frm,
                   text="I record che soddisfano queste condizioni NON saranno segnalati.",
@@ -1845,7 +1998,7 @@ class LinkedTableBuilder(ttk.Frame):
         self.sec1.pack(fill=tk.BOTH, expand=True, pady=5)
         
         # Sezione Collegamento
-        link_frm = ttk.LabelFrame(self, text="Parametri di Collegamento (JOIN)", padding=5)
+        link_frm = ttk.Labelframe(self, text="Parametri di Collegamento (JOIN)", padding=5)
         link_frm.pack(fill=tk.X, pady=5)
         
         # Chiave Sorgente
@@ -1966,7 +2119,7 @@ class FormatValidationBuilder(ttk.Frame):
         self.cmb_col.pack(side=tk.LEFT, padx=5)
         
         # Area Segmenti
-        lbl_frm = ttk.LabelFrame(self, text="Costruttore Formato (da sinistra a destra)", padding=10)
+        lbl_frm = ttk.Labelframe(self, text="Costruttore Formato (da sinistra a destra)", padding=10)
         lbl_frm.pack(fill=tk.BOTH, expand=True)
         
         self.seg_frame = ttk.Frame(lbl_frm)
@@ -1981,7 +2134,7 @@ class FormatValidationBuilder(ttk.Frame):
         self.lbl_regex.pack(fill=tk.X, pady=5)
 
         # --- Esclusioni record (SQL pre-filter, opzionale) ---
-        excl_frm = ttk.LabelFrame(self, text="Esclusioni record (opzionale)", padding=5)
+        excl_frm = ttk.Labelframe(self, text="Esclusioni record (opzionale)", padding=5)
         excl_frm.pack(fill=tk.X, pady=(10, 0))
         ttk.Label(excl_frm,
                   text="Escludi interi record prima della validazione (es. solo una sede, un anno…)",
@@ -2672,13 +2825,13 @@ class DependentConditionBuilder(ttk.Frame):
         self._disp_lbl.pack(side=tk.LEFT, padx=8)
 
         # --- SE (antecedente) ---
-        frm_ante = ttk.LabelFrame(self, text="SE (antecedente) — la condizione di partenza", padding=5)
+        frm_ante = ttk.Labelframe(self, text="SE (antecedente) — la condizione di partenza", padding=5)
         frm_ante.pack(fill=tk.X, pady=4)
         self.ante_builder = MultiConditionBuilder(frm_ante, db=self.db)
         self.ante_builder.pack(fill=tk.X)
 
         # --- ALLORA (conseguente) ---
-        frm_cons = ttk.LabelFrame(self, text="ALLORA (conseguente) — deve essere VERA, altrimenti è una violazione", padding=5)
+        frm_cons = ttk.Labelframe(self, text="ALLORA (conseguente) — deve essere VERA, altrimenti è una violazione", padding=5)
         frm_cons.pack(fill=tk.X, pady=4)
         self.cons_builder = MultiConditionBuilder(frm_cons, db=self.db)
         self.cons_builder.pack(fill=tk.X)
@@ -3641,7 +3794,7 @@ class DuplicateBuilder(ttk.Frame):
         # --- Filtri pre-ricerca ---
         ttk.Separator(self, orient=tk.HORIZONTAL).grid(
             row=10, column=0, columnspan=2, sticky="ew", pady=5)
-        self._filter_frame = ttk.LabelFrame(self, text="Filtri pre-ricerca (opzionale)", padding=4)
+        self._filter_frame = ttk.Labelframe(self, text="Filtri pre-ricerca (opzionale)", padding=4)
         self._filter_frame.grid(row=11, column=0, columnspan=2, sticky="ew", padx=2)
         self._filter_rows = []
         self._excl_rows = []

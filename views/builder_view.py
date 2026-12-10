@@ -87,7 +87,7 @@ class BuilderView(ttk.Frame):
         # ============================================================
         # Libreria: condizioni salvate
         # ============================================================
-        lib_frame = ttk.LabelFrame(self, text="Libreria", padding=6)
+        lib_frame = ttk.Labelframe(self, text="Libreria", padding=6)
         lib_frame.pack(fill=tk.X)
 
         self.cmb_lib = ttk.Combobox(lib_frame, state="readonly", width=40)
@@ -204,7 +204,7 @@ class BuilderView(ttk.Frame):
         except Exception:
             config = {}
 
-        frame = ttk.LabelFrame(body, text="Promemoria Aggiornamento Periodo", padding=12)
+        frame = ttk.Labelframe(body, text="Promemoria Aggiornamento Periodo", padding=12)
         frame.pack(fill=tk.BOTH, expand=True, padx=10, pady=10)
 
         self._var_periodic_enabled = tk.BooleanVar(

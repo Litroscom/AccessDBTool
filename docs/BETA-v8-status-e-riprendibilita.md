@@ -1,7 +1,7 @@
 # AccessDBTool v8.0 Beta — Stato e Riprendibilità
 
-**Ultimo aggiornamento:** 2026-08-11
-**Ramo attivo:** `beta` — commit `a9b678a`
+**Ultimo aggiornamento:** 2026-08-26
+**Ramo attivo:** `beta` — HEAD con gruppi/parentesi nelle condizioni
 **Versione stabile:** `main` (7.4 + bugfix) — commit `63332c6`
 
 ---
@@ -25,17 +25,17 @@ Se serve la console per i log: `"C:\Users\CO\AppData\Local\hermes\hermes-agent\v
 
 ## 📌 PROSSIMI PASSI (cosa resta da fare)
 
-1. **Test su DB Access reale** (il blocco più importante — non fatto perché
-   l'utente non ha ancora un DB):
+1. **Proseguire il test su DB Access reale** (iniziato dall'utente, primo
+   feedback positivo: SQL, esclusioni e la nuova anteprima/gruppi sembrano
+   funzionare):
    - esecuzione SQL di ogni tipo di controllo
    - esclusioni (similarità + non-fuzzy) con conteggi veri
    - modifica record / sostituzione massiva su dati reali
    - batch multi-DB
    - monitor su DB vero
-2. **Build PyInstaller portabile** — `python build_portable.py`
-   (assente nel venv hermes; richiede `pip install pyinstaller`).
-   Verificare che `--collect-all ttkbootstrap` risolva asset/temi.
-3. (opzionale) UI feedback dell'utente dopo primo uso reale.
+2. **Provare la portable su un altro PC** (driver ODBC Access richiesto):
+   la build aggiornata è in `dist/` e sul Desktop dell'utente.
+3. (opzionale) UI feedback dopo più sessioni di uso reale.
 
 ---
 
@@ -43,6 +43,10 @@ Se serve la console per i log: `"C:\Users\CO\AppData\Local\hermes\hermes-agent\v
 
 | Commit | Cosa |
 |---|---|
+| `6acdf26` | **Gruppi/parentesi + anteprima live**: `MultiConditionBuilder` con gruppi espliciti (connettore AND/OR tra gruppi) e anteprima della formula con le parentesi reali; formato condizioni nidificato `{"logic", "conditions"}` supportato da SQL, filtro Python, descrizioni, sostituzione massiva e colonne; flat = un solo gruppo (retrocompatibile). Nuovo modulo condiviso `condition_logic.py`. 141 test OK |
+| *(sessione 2026-08-26)* | **Build portable rigenerata e collaudata** (exe avviato/chiuso pulito, ttkbootstrap+asset inclusi) e copiata sul Desktop; **prima sessione su DB reale**: l'utente ha trovato un caso di precedenza AND/OR (SE A=X OR A=Y OR A=Z AND B=1 → B=0 inclusi) che ha motivato gruppi+anteprima; primo feedback: funziona |
+| `bb8df23` | **Avvio su PC con ttkbootstrap 1.20.x** — `LabelFrame→Labelframe` + requirements pinnato `~=2.2.0` |
+| `babe0b8` | docs(beta): documento di stato e riprendibilità v8.0 |
 | `751c044` | **Redesign usabilità v8.0**: sidebar con etichette, Controlli con sezioni numerate sempre visibili, risultati incorporati, niente salto di tab automatico |
 | `078a675` | **Debug session**: fix avvio (`ttkbootstrap as ttk`, `Panedwindow`), fix critico builder (pack parent TclError), test smoke multi-root |
 | `4215b5a` | **Esclusioni verificate** (17 test): 4 modalità similarità + NOT(...) per tutti i tipi, flusso da Dashboard |
@@ -56,9 +60,9 @@ Se serve la console per i log: `"C:\Users\CO\AppData\Local\hermes\hermes-agent\v
 
 ## 🧪 STATO DEI TEST
 
-- **`tests/test_logic_verification.py`: 91 base + filtri/esclusioni/monitor → 131 test, tutti OK**
+- **`tests/test_logic_verification.py`: 121 test, tutti OK**
   su Python reale Windows (Python 3.11 della venv hermes).
-- **`tests/smoke_qa.py`: 16/16 OK** (richiede la root persistente di modulo già in place).
+- **`tests/smoke_qa.py`: 20/20 OK** (richiede la root persistente di modulo già in place).
 - **E2E manuale (finestra nascosta): 13/13 OK** — 15/15 builder creati con
   parent corretto, tab, risultati, filtri inline concat, indicatore monitor.
 - Comando: `python -m unittest tests.test_logic_verification tests.smoke_qa`
@@ -79,7 +83,15 @@ Se serve la console per i log: `"C:\Users\CO\AppData\Local\hermes\hermes-agent\v
 
 ## 🔧 PUNTI DI ATTENZIONE (per la prossima sessione)
 
+- **Formato condizioni**: piatto (`[{"column",...}]`) o a gruppi
+  (`[{"logic", "conditions": [...]}]`). Un elenco piatto equivale a UN solo
+  gruppo. La semantica è SEMPRE precedenza SQL (AND prima di OR). `condition_logic.py`
+  è la fonte unica di verità (SQL, filtro Python, anteprime, descrizioni, colonne).
+- **Anteprima live**: `_ConditionGroupEditor` mostra sotto le righe la formula
+  con le parentesi reali — se un utente vede un raggruppamento inatteso, è il
+  momento di usare "+ Aggiungi gruppo (parentesi)".
 - **Import modulo**: i file usano `import ttkbootstrap as ttk` (NON `from tkinter import ttk`): l'app non parte con `tkinter.ttk` (bootstyle).
+- **`ttk.LabelFrame` NON esiste in modo affidabile**: in ttkbootstrap 1.20.x `ttk.LabelFrame` è un widget Tk (`tkinter.LabelFrame`) che non accetta `-padding` → TclError all'avvio; in 2.x è un alias ttk di `Labelframe`. Usare **sempre `ttk.Labelframe`** (esiste in entrambe, accetta `padding` e `bootstyle`). `requirements.txt` è pinnato a `ttkbootstrap~=2.2.0` per uniformare i PC.
 - **ttkbootstrap 2.x**: widget esportati direttamente (`ttk.Frame`... ma `Panedwindow`, non `PanedWindow`); una sola root viva per processo (Style singleton) — i test creano una root persistente di modulo.
 - **Pack dei builder**: mai `pack(in_=...)` su widget creato con altro parent (TclError) — creare nel parent finale.
 - **Marker d'errore**: `ConditionExecutor._error()` aggiunge `"is_error": True`; monitor/dashboard lo usano per non mostrare un errore come "OK".
@@ -90,4 +102,4 @@ Se serve la console per i log: `"C:\Users\CO\AppData\Local\hermes\hermes-agent\v
 
 ## 🏷 VERSIONI SU GITHUB
 - `origin/main` → v7.4 stabile + bugfix (avviabile, 107 test OK)
-- `origin/beta` → v8.0-beta (questo lavoro)
+- `origin/beta` → v8.0-beta (questo lavoro, con gruppi/parentesi e anteprima live)

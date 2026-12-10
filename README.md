@@ -48,6 +48,7 @@ views/
 | Modulo | Ruolo |
 |--------|-------|
 | `engines.py` | `ConditionExecutor`, `SimilarityEngine` — motore di esecuzione condizioni |
+| `condition_logic.py` | Logica condivisa AND/OR: gruppi/parentesi, precedenza SQL, anteprime e descrizioni |
 | `db_manager.py` | `DatabaseManager` — connessioni ODBC e accesso dati |
 | `storage.py` | `ConditionStore`, `MonitorLog`, `GroupStore`, `DatabaseRegistry` — persistenza JSON |
 | `monitor_engine.py` | `MonitorEngine` — monitoraggio periodico |
