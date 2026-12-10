@@ -479,6 +479,10 @@ class ConditionExecutor:
     def _duplicates(self, c, _cb):
         table = c.get("table")
         col = c.get("column")
+        duplicate_columns = c.get("duplicate_columns") or []
+        whole_row = bool(duplicate_columns) or bool(c.get("compare_all_columns"))
+        if whole_row:
+            return self._duplicates_whole_row(c)
         if not table or not col:
             return self._error("Parametri mancanti per i duplicati: tabella e colonna sono richiesti.")
         
@@ -516,6 +520,95 @@ class ConditionExecutor:
         out = sorted([[item[0], item[1], len(items)] for items in dupes.values() for item in items], key=lambda x: str(x[1]).upper())
         title = ("Duplicati fonetici: " if check_phonetic else "Duplicati: ") + table + "." + col
         return self._result(title, "Sound-Alike" if check_phonetic else "Esatti", [key, col, "Occorrenze"], out, table)
+
+    def _duplicates_whole_row(self, c):
+        """Doppi inserimenti: righe identiche su tutte le colonne tranne la chiave.
+
+        Confronto case-insensitive e con spazi esterni ignorati, come il
+        controllo duplicati a colonna singola. Due NULL sono considerati
+        uguali (stesso campo vuoto in entrambe le righe): e' la semantica
+        "identiche in tutti i campi". L'ID (e le eventuali colonne in
+        exclude_columns) non entra nel confronto, ma viene mostrato per
+        sapere quale riga cancellare.
+        """
+        table = c.get("table", "")
+        if not table:
+            return self._error("Tabella mancante per il doppio inserimento.")
+
+        key = str(c.get("key_column") or "ID").strip()
+        exclude = {str(x).strip().upper() for x in (c.get("exclude_columns") or ["ID"])}
+        exclude.add(key.upper())
+        explicit = [str(x).strip() for x in (c.get("duplicate_columns") or []) if str(x).strip()]
+        display_cols = c.get("display_columns") or []
+        exceptions = {str(e).strip().upper() for e in c.get("exceptions", []) if str(e).strip()}
+
+        sql = f"SELECT * FROM {_qi(table)}"
+        params = []
+        extra_where, extra_params = self._build_condition_clause(
+            c.get("conditions", []), c.get("exclude_conditions", []))
+        if extra_where:
+            sql += " WHERE " + extra_where
+            params.extend(extra_params)
+        sql += f" ORDER BY {_qi(key)}"
+
+        cols, rows = self.db.fetch(sql, params if params else None)
+        index = {str(col).upper(): i for i, col in enumerate(cols)}
+        key_idx = index.get(key.upper())
+        if key_idx is None:
+            return self._error(f"Colonna chiave [{key}] non trovata in {table}.")
+
+        if explicit:
+            compare_idx = []
+            for name in explicit:
+                idx = index.get(name.upper())
+                if idx is not None and idx != key_idx and str(name).upper() not in exclude:
+                    compare_idx.append(idx)
+        else:
+            compare_idx = [i for i, col in enumerate(cols)
+                           if str(col).upper() not in exclude]
+        if not compare_idx:
+            return self._error(
+                "Nessuna colonna da confrontare: controlla exclude_columns/duplicate_columns.")
+
+        display_idx = []
+        for name in display_cols:
+            idx = index.get(str(name).upper())
+            if idx is not None and idx not in display_idx:
+                display_idx.append(idx)
+        if key_idx not in display_idx:
+            display_idx.insert(0, key_idx)
+
+        null_sentinel = object()
+        groups = {}
+        for row in rows:
+            if exceptions and str(row[key_idx]).strip().upper() in exceptions:
+                continue
+            norm = tuple(
+                null_sentinel if row[i] is None else str(row[i]).strip().upper()
+                for i in compare_idx
+            )
+            groups.setdefault(norm, []).append(row)
+        duplicate_groups = [group for group in groups.values() if len(group) > 1]
+
+        def sort_key(row):
+            value = row[key_idx]
+            try:
+                return (0, int(value))
+            except (TypeError, ValueError):
+                return (1, "" if value is None else str(value))
+
+        duplicate_groups.sort(key=lambda group: sort_key(group[0]))
+        out = []
+        for group_no, group in enumerate(duplicate_groups, 1):
+            for row in sorted(group, key=sort_key):
+                out.append([group_no] + [row[i] for i in display_idx])
+
+        out_cols = ["Gruppo"] + [cols[i] for i in display_idx]
+        desc = (
+            f"Righe identiche su {len(compare_idx)} colonne (ID escluso; NULL uguali). "
+            f"Gruppi: {len(duplicate_groups)}."
+        )
+        return self._result(f"Doppio inserimento: {table}", desc, out_cols, out, table)
 
     def _similarity(self, c, cb):
         table = c["table"]

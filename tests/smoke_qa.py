@@ -171,6 +171,30 @@ class BuilderRoundTripTests(unittest.TestCase):
             return {k: cls._nudge(v) for k, v in value.items()}
         return value
 
+    def test_duplicate_builder_whole_row_round_trip(self):
+        root = tk.Tk()
+        root.withdraw()
+        try:
+            db = FakeDB()
+            builder = DuplicateBuilder(root, db)
+            builder.pack()
+            builder.var_table.set("Clienti")
+            builder._on_table_sel()
+            builder.var_whole_row.set(True)
+            builder._toggle_whole_row()
+
+            cfg = builder.get_config()
+            self.assertTrue(cfg["duplicate_columns"])
+            self.assertNotIn("ID", [c.upper() for c in cfg["duplicate_columns"]])
+            self.assertEqual(cfg["column"], "")
+            self.assertEqual(cfg["exclude_columns"], ["ID"])
+
+            builder.set_config(cfg)
+            self.assertTrue(builder.var_whole_row.get())
+            self.assertEqual(builder.get_config(), cfg)
+        finally:
+            root.destroy()
+
     def test_round_trip_all_builders(self):
         root = tk.Tk()
         root.withdraw()

@@ -355,6 +355,66 @@ class ConditionExecutorSmokeTests(unittest.TestCase):
         })
         self.assertEqual(result["count"], 2)
 
+    def test_duplicate_whole_row_groups_show_both_ids(self):
+        db = FakeDB()
+        cols = ["ID", "Diffusore", "Dat", "Mese", "Sett", "CanaleAtt", "Cellula", "Quartiere", "Trov"]
+        rows = [
+            [1, "Mario", datetime(2026, 1, 4), "DIC", 1, "Sost", "A", "Q", 5],
+            [2, "Mario", datetime(2026, 1, 4), "DIC", 1, "Sost", "A", "Q", 5],
+            [3, "Mario", datetime(2026, 1, 4), "DIC", 1, "Sost", "A", "Q", 6],
+            [4, "Anna", datetime(2026, 1, 4), "DIC", 1, "Sost", None, "Q", 5],
+            [5, "Anna", datetime(2026, 1, 4), "DIC", 1, "Sost", None, "Q", 5],
+            [6, "Anna", datetime(2026, 1, 4), "DIC", 1, "Sost", "B", "Q", 5],
+        ]
+        db.queue_fetch(cols, rows)
+        result = ConditionExecutor(db).run({
+            "type": "duplicate_check",
+            "table": "Casa-Quartiere",
+            "compare_all_columns": True,
+            "exclude_columns": ["ID"],
+            "key_column": "ID",
+            "display_columns": ["ID", "Diffusore", "Dat", "Mese", "Sett"],
+        })
+        self.assertNotEqual(result["title"], "ERRORE")
+        self.assertEqual(result["columns"], ["Gruppo", "ID", "Diffusore", "Dat", "Mese", "Sett"])
+        self.assertEqual([row[1] for row in result["rows"]], [1, 2, 4, 5])
+        self.assertEqual([row[0] for row in result["rows"]], [1, 1, 2, 2])
+        self.assertEqual(result["count"], 4)
+        sql = db.fetch_calls[0][0]
+        self.assertIn("SELECT * FROM [Casa-Quartiere]", sql)
+        self.assertIn("ORDER BY [ID]", sql)
+
+    def test_duplicate_whole_row_explicit_columns_and_exceptions(self):
+        db = FakeDB()
+        cols = ["ID", "Nome", "Citta", "Note"]
+        rows = [
+            [1, "Mario", "Milano", "x"],
+            [2, "Mario", "Milano", "x"],
+            [3, "Mario", "Roma", "y"],
+        ]
+        db.queue_fetch(cols, rows)
+        result = ConditionExecutor(db).run({
+            "type": "duplicate_check",
+            "table": "Clienti",
+            "duplicate_columns": ["Nome", "Citta"],
+            "key_column": "ID",
+            "display_columns": ["ID"],
+            "exceptions": ["2"],
+        })
+        # 2 e' escluso per ID: resta una sola riga nel gruppo -> nessun duplicato
+        self.assertEqual(result["count"], 0)
+
+    def test_duplicate_whole_row_without_columns_returns_error(self):
+        db = FakeDB()
+        db.queue_fetch(["ID"], [[1]])
+        result = ConditionExecutor(db).run({
+            "type": "duplicate_check",
+            "table": "SoloId",
+            "compare_all_columns": True,
+            "exclude_columns": ["ID"],
+        })
+        self.assertEqual(result["title"], "ERRORE")
+
     def test_similarity_check_smoke(self):
         db = FakeDB()
         db.queue_fetch(["ID", "Name"], [[1, "Mario"], [2, "Marioo"], [3, "Luca"]])
@@ -886,6 +946,7 @@ class AppLogicTests(unittest.TestCase):
             var_key=DummyVar("ID"),
             var_disp=DummyVar("ID, Name"),
             var_phonetic=DummyVar(False),
+            var_whole_row=DummyVar(False),
             txt_exc=DummyText(""),
             _filter_rows=[],
             _excl_rows=[

@@ -3723,44 +3723,54 @@ class DuplicateBuilder(ttk.Frame):
                                     state="readonly", width=35)
         self.cmb_col.grid(row=1, column=1, sticky="ew", padx=5)
 
+        # --- Riga intera (tutti i campi tranne ID) ---
+        self.var_whole_row = tk.BooleanVar(value=False)
+        ttk.Checkbutton(
+            self,
+            text="Confronta tutta la riga (tutti i campi tranne ID)",
+            variable=self.var_whole_row,
+            command=self._toggle_whole_row,
+        ).grid(row=2, column=0, columnspan=2, sticky="w", pady=4)
+
         # --- Colonna chiave (ID record) ---
-        ttk.Label(self, text="Colonna chiave (ID):").grid(row=2, column=0, sticky="w", pady=2)
+        ttk.Label(self, text="Colonna chiave (ID):").grid(row=3, column=0, sticky="w", pady=2)
         ttk.Label(self, text="(lascia vuoto = usa colonna analizzata)",
-                  foreground="gray", font=("Segoe UI", 8, "italic")).grid(row=2, column=1, sticky="w", padx=5)
+                  foreground="gray", font=("Segoe UI", 8, "italic")).grid(row=3, column=1, sticky="w", padx=5)
         self.var_key = tk.StringVar()
         self.cmb_key = ttk.Combobox(self, textvariable=self.var_key,
                                     state="readonly", width=35)
-        self.cmb_key.grid(row=3, column=1, sticky="ew", padx=5)
-        ttk.Label(self, text="").grid(row=3, column=0)
+        self.cmb_key.grid(row=4, column=1, sticky="ew", padx=5)
+        ttk.Label(self, text="").grid(row=4, column=0)
 
         # --- Colonne da mostrare nei risultati ---
-        ttk.Label(self, text="Colonne risultato:").grid(row=4, column=0, sticky="w", pady=2)
+        ttk.Label(self, text="Colonne risultato:").grid(row=5, column=0, sticky="w", pady=2)
         ttk.Label(self, text="(separate da virgola, vuoto = tutte)",
-                  foreground="gray", font=("Segoe UI", 8, "italic")).grid(row=4, column=1, sticky="w", padx=5)
+                  foreground="gray", font=("Segoe UI", 8, "italic")).grid(row=5, column=1, sticky="w", padx=5)
         self.var_disp = tk.StringVar()
         ttk.Entry(self, textvariable=self.var_disp, width=40).grid(
-            row=5, column=1, sticky="ew", padx=5)
-        ttk.Label(self, text="").grid(row=5, column=0)
+            row=6, column=1, sticky="ew", padx=5)
+        ttk.Label(self, text="").grid(row=6, column=0)
 
         # --- Opzioni ---
         self.var_phonetic = tk.BooleanVar(value=False)
-        ttk.Checkbutton(self, text="Confronto fonetico italiano (ignora differenze di pronuncia)",
-                        variable=self.var_phonetic).grid(
-            row=6, column=0, columnspan=2, sticky="w", pady=4)
+        self.chk_phonetic = ttk.Checkbutton(
+            self, text="Confronto fonetico italiano (ignora differenze di pronuncia)",
+            variable=self.var_phonetic)
+        self.chk_phonetic.grid(row=7, column=0, columnspan=2, sticky="w", pady=4)
 
         # --- Eccezioni ---
         ttk.Separator(self, orient=tk.HORIZONTAL).grid(
-            row=7, column=0, columnspan=2, sticky="ew", pady=5)
+            row=8, column=0, columnspan=2, sticky="ew", pady=5)
         ttk.Label(self, text="Eccezioni (un valore per riga da NON segnalare):").grid(
-            row=8, column=0, columnspan=2, sticky="w", pady=2)
+            row=9, column=0, columnspan=2, sticky="w", pady=2)
         self.txt_exc = tk.Text(self, height=4, width=40)
-        self.txt_exc.grid(row=9, column=0, columnspan=2, sticky="ew", padx=5)
+        self.txt_exc.grid(row=10, column=0, columnspan=2, sticky="ew", padx=5)
 
         # --- Filtri pre-ricerca ---
         ttk.Separator(self, orient=tk.HORIZONTAL).grid(
-            row=10, column=0, columnspan=2, sticky="ew", pady=5)
+            row=11, column=0, columnspan=2, sticky="ew", pady=5)
         self._filter_frame = ttk.Labelframe(self, text="Filtri pre-ricerca (opzionale)", padding=4)
-        self._filter_frame.grid(row=11, column=0, columnspan=2, sticky="ew", padx=2)
+        self._filter_frame.grid(row=12, column=0, columnspan=2, sticky="ew", padx=2)
         self._filter_rows = []
         self._excl_rows = []
         btn_f = ttk.Frame(self._filter_frame)
@@ -3771,6 +3781,7 @@ class DuplicateBuilder(ttk.Frame):
                    command=lambda: self._add_row(self._excl_rows, "ESCLUDI")).pack(side=tk.LEFT, padx=3)
         self._rows_container = ttk.Frame(self._filter_frame)
         self._rows_container.pack(fill=tk.X)
+        self._toggle_whole_row()
 
     def _on_table_sel(self, _evt=None):
         t = self.var_table.get()
@@ -3781,6 +3792,19 @@ class DuplicateBuilder(ttk.Frame):
             r["cmb"]["values"] = cols
         if self.on_table_change:
             self.on_table_change(t)
+
+    def _toggle_whole_row(self):
+        whole = self.var_whole_row.get()
+        self.cmb_col.configure(state=tk.DISABLED if whole else "readonly")
+        self.chk_phonetic.configure(state=tk.DISABLED if whole else tk.NORMAL)
+
+    def _whole_row_columns(self):
+        """Colonne da confrontare in modalità riga intera (ID e chiave esclusi)."""
+        table = self.var_table.get()
+        cols = self.db.columns(table) if (self.db and table) else []
+        key = (self.var_key.get() or "ID").strip().upper()
+        exclude = {"ID", key}
+        return [c for c in cols if str(c).strip().upper() not in exclude]
 
     def _add_row(self, store, label, col="", op="=", val=""):
         frm = ttk.Frame(self._rows_container)
@@ -3808,6 +3832,10 @@ class DuplicateBuilder(ttk.Frame):
 
     def validate(self):
         if not self.var_table.get(): return False, "Selezionare la Tabella."
+        if self.var_whole_row.get():
+            if not self._whole_row_columns():
+                return False, "Nessuna colonna da confrontare (serve almeno una colonna oltre all'ID)."
+            return True, ""
         if not self.var_col.get():   return False, "Selezionare la Colonna da analizzare."
         return True, ""
 
@@ -3828,12 +3856,14 @@ class DuplicateBuilder(ttk.Frame):
             })
         cfg = {
             "table":          self.var_table.get(),
-            "column":         self.var_col.get(),
-            "key_column":     self.var_key.get() or self.var_col.get(),
+            "column":         "" if self.var_whole_row.get() else self.var_col.get(),
+            "key_column":     self.var_key.get() or ("ID" if self.var_whole_row.get() else self.var_col.get()),
             "display_columns": display_cols,
             "check_phonetic": self.var_phonetic.get(),
             "exceptions":     exc,
             "conditions":     conditions,
+            "duplicate_columns": self._whole_row_columns() if self.var_whole_row.get() else [],
+            "exclude_columns": ["ID"],
         }
         if exclude_conds:
             cfg["exclude_conditions"] = exclude_conds
@@ -3842,11 +3872,13 @@ class DuplicateBuilder(ttk.Frame):
     def set_config(self, c):
         self.var_table.set(c.get("table") or c.get("source_table", ""))
         self._on_table_sel()
+        self.var_whole_row.set(bool(c.get("duplicate_columns")) or bool(c.get("compare_all_columns")))
         self.var_col.set(c.get("column", ""))
         self.var_key.set(c.get("key_column", ""))
         disp = c.get("display_columns", [])
         self.var_disp.set(", ".join(disp) if disp else "")
         self.var_phonetic.set(c.get("check_phonetic", False))
+        self._toggle_whole_row()
         exc = c.get("exceptions", [])
         self.txt_exc.delete("1.0", tk.END)
         if exc:
@@ -3898,6 +3930,8 @@ class DuplicateBuilder(ttk.Frame):
         self.var_key.set("")
         self.var_disp.set("")
         self.var_phonetic.set(False)
+        self.var_whole_row.set(False)
+        self._toggle_whole_row()
         self.txt_exc.delete("1.0", tk.END)
         for r in list(self._filter_rows):  self._rm_row(r["frame"], self._filter_rows)
         for r in list(self._excl_rows):    self._rm_row(r["frame"], self._excl_rows)

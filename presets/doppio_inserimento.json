@@ -1,0 +1,118 @@
+[
+  {
+    "type": "duplicate_check",
+    "name": "Casa-Quartiere: doppio inserimento",
+    "description": "Righe identiche in tutti i campi tranne ID (NULL uguali; confronto senza distinzione tra maiuscole e spazi esterni). Mostra entrambe le righe del gruppo con l'ID.",
+    "tag": "Datico",
+    "table": "Casa-Quartiere",
+    "column": "",
+    "key_column": "ID",
+    "compare_all_columns": true,
+    "exclude_columns": [
+      "ID"
+    ],
+    "display_columns": [
+      "ID",
+      "Diffusore",
+      "Dat",
+      "Mese",
+      "Sett",
+      "CanaleAtt",
+      "Cellula",
+      "Quartiere",
+      "Tocc",
+      "Trov"
+    ]
+  },
+  {
+    "type": "duplicate_check",
+    "name": "Fabbrica: doppio inserimento",
+    "description": "Righe identiche in tutti i campi tranne ID (NULL uguali; confronto senza distinzione tra maiuscole e spazi esterni). Mostra entrambe le righe del gruppo con l'ID.",
+    "tag": "Datico",
+    "table": "Fabbrica",
+    "column": "",
+    "key_column": "ID",
+    "compare_all_columns": true,
+    "exclude_columns": [
+      "ID"
+    ],
+    "display_columns": [
+      "ID",
+      "Diffusore",
+      "Dat",
+      "Mese",
+      "Sett",
+      "Fabbrica",
+      "Cellula",
+      "Tipo"
+    ]
+  },
+  {
+    "type": "duplicate_check",
+    "name": "Scuola: doppio inserimento",
+    "description": "Righe identiche in tutti i campi tranne ID (NULL uguali; confronto senza distinzione tra maiuscole e spazi esterni). Mostra entrambe le righe del gruppo con l'ID.",
+    "tag": "Datico",
+    "table": "Scuola",
+    "column": "",
+    "key_column": "ID",
+    "compare_all_columns": true,
+    "exclude_columns": [
+      "ID"
+    ],
+    "display_columns": [
+      "ID",
+      "Diffusore",
+      "Dat",
+      "Mese",
+      "Sett",
+      "Scuola",
+      "Cellula",
+      "Med/Unv"
+    ]
+  },
+  {
+    "type": "duplicate_check",
+    "name": "Sede: doppio inserimento",
+    "description": "Righe identiche in tutti i campi tranne ID (NULL uguali; confronto senza distinzione tra maiuscole e spazi esterni). Mostra entrambe le righe del gruppo con l'ID.",
+    "tag": "Datico",
+    "table": "Sede",
+    "column": "",
+    "key_column": "ID",
+    "compare_all_columns": true,
+    "exclude_columns": [
+      "ID"
+    ],
+    "display_columns": [
+      "ID",
+      "Diffusore",
+      "Dat",
+      "Mese",
+      "Sett",
+      "Cellula",
+      "InizSed"
+    ]
+  },
+  {
+    "type": "duplicate_check",
+    "name": "DoppieQuote: doppio inserimento",
+    "description": "Righe identiche in tutti i campi tranne ID (NULL uguali; confronto senza distinzione tra maiuscole e spazi esterni). Mostra entrambe le righe del gruppo con l'ID.",
+    "tag": "Datico",
+    "table": "DoppieQuote",
+    "column": "",
+    "key_column": "ID",
+    "compare_all_columns": true,
+    "exclude_columns": [
+      "ID"
+    ],
+    "display_columns": [
+      "ID",
+      "CanaleDQ",
+      "IDCanale",
+      "Dat",
+      "Mese",
+      "Sett",
+      "Diffusore",
+      "Cellula"
+    ]
+  }
+]
