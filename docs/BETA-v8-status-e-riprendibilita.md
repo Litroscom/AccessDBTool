@@ -64,7 +64,7 @@ Se serve la console per i log: `"C:\Users\CO\AppData\Local\hermes\hermes-agent\v
 
 - **`tests/test_logic_verification.py`: 131 test, tutti OK**
   (sessione 2026-12-10, Python 3.14 + pyodbc 5.3).
-- **`tests/smoke_qa.py`: 26/26 OK** (richiede la root persistente di modulo già in place).
+- **`tests/smoke_qa.py`: 27/27 OK** (richiede la root persistente di modulo già in place).
 - **`tests/verify_dq_iniziative.py`**: fixture sintetica OK (4 orfani per
   famiglia, 2 casi 0/NULL, 1 caso nascosto dall'unione).
 - **E2E manuale (finestra nascosta): 13/13 OK** — 15/15 builder creati con
