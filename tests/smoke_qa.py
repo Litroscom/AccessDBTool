@@ -210,6 +210,85 @@ class BuilderRoundTripTests(unittest.TestCase):
         finally:
             root.destroy()
 
+    # --- CrossTableBuilder: filtri a gruppi (OR/parentesi) ---
+    def test_cross_builder_preserves_grouped_source_filters(self):
+        root = tk.Tk()
+        root.withdraw()
+        try:
+            db = FakeDB()
+            b = CrossTableBuilder(root, db)
+            b.pack()
+            nested = [
+                {"logic": "AND", "conditions": [
+                    {"column": "Nome", "operator": "=", "value": "A", "logic": "AND"},
+                    {"column": "Nome", "operator": "=", "value": "B", "logic": "OR"},
+                ]},
+                {"logic": "OR", "conditions": [
+                    {"column": "Stato", "operator": "=", "value": "X", "logic": "AND"},
+                ]},
+            ]
+            b.set_config({
+                "source_table": "Clienti", "key_source": "ID",
+                "conditions": nested,
+                "destinations": [{"table": "Ordini", "key": "ClienteID"}],
+                "dest_logic": "ALMENO_UNA",
+            })
+            cfg = b.get_config()
+            self.assertEqual(cfg["conditions"], nested)
+        finally:
+            root.destroy()
+
+    def test_preset_dq_conditions_load_in_builders(self):
+        """Il preset verificato dal vivo deve essere apribile/modificabile."""
+        import json
+
+        preset_path = os.path.join(
+            os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+            "presets", "verifica_dq_iniziative.json")
+        if not os.path.exists(preset_path):
+            self.skipTest("preset assente")
+        with open(preset_path, encoding="utf-8") as fh:
+            preset = json.load(fh)
+
+        root = tk.Tk()
+        root.withdraw()
+        try:
+            db = FakeDB()
+            for table in ("DoppieQuote", "Casa-Quartiere", "Fabbrica", "Scuola", "Sede"):
+                db.table_columns[table] = ["ID", "CanaleDQ", "IDCanale", "Dat", "Diffusore"]
+            for cond in preset:
+                cls = (CrossTableBuilder
+                       if cond["type"] == "cross_table_existence"
+                       else ValueComparisonBuilder)
+                builder = cls(root, db)
+                builder.pack()
+                builder.set_config(cond)
+                cfg = builder.get_config()
+                self.assertEqual(cfg["conditions"], cond["conditions"], cond["name"])
+                if cond["type"] == "cross_table_existence":
+                    self.assertEqual(cfg["destinations"], cond["destinations"])
+                    self.assertEqual(cfg["dest_logic"], cond["dest_logic"])
+                    # le colonne della tabella devono essere selezionabili
+                    self.assertIn("CanaleDQ", builder.filter_rows[0]["col_combo"]["values"])
+        finally:
+            root.destroy()
+
+    def test_cross_builder_add_exceptions_still_works(self):
+        root = tk.Tk()
+        root.withdraw()
+        try:
+            b = CrossTableBuilder(root, FakeDB())
+            b.pack()
+            b.set_config({
+                "source_table": "Clienti", "key_source": "ID",
+                "destinations": [{"table": "Ordini", "key": "ClienteID"}],
+            })
+            self.assertEqual(b.add_exceptions(["10", "20"]), 2)
+            values = [row["value"] for row in b.get_config()["exclude_conditions"]]
+            self.assertEqual(values, ["10", "20"])
+        finally:
+            root.destroy()
+
     def test_filter_builder_inherits_source_table_and_drops_invalid_columns(self):
         root = tk.Tk()
         root.withdraw()
@@ -226,6 +305,37 @@ class BuilderRoundTripTests(unittest.TestCase):
             self.assertEqual(builder.get_conditions(), [])
         finally:
             root.destroy()
+
+
+class SaveDialogRegressionTests(unittest.TestCase):
+    """La modale di salvataggio deve bloccare finché l'utente non decide.
+
+    Senza wait_window il costruttore tornava subito, il chiamante leggeva
+    result=None e la condizione spariva in silenzio.
+    """
+
+    def test_save_dialog_blocks_until_saved(self):
+        # ConditionSaveDialog(None) si aggancia alla default root del
+        # processo: qui e' _ROOT, la prima Tk creata (vedi nota in testa).
+        def fill_and_save(attempt=0):
+            for widget in _ROOT.winfo_children():
+                if isinstance(widget, tk.Toplevel) and hasattr(widget, "ent_name"):
+                    widget.ent_name.insert(0, "Test")
+                    widget.ent_tag.insert(0, "Tag")
+                    widget._on_save()
+                    return
+            if attempt < 40:
+                _ROOT.after(50, lambda: fill_and_save(attempt + 1))
+            else:
+                for widget in _ROOT.winfo_children():
+                    if isinstance(widget, tk.Toplevel):
+                        widget.destroy()
+
+        _ROOT.after(50, fill_and_save)
+        dialog = ui_components.ConditionSaveDialog(None)
+        self.assertIsNotNone(dialog.result)
+        self.assertEqual(dialog.result["name"], "Test")
+        self.assertEqual(dialog.result["tag"], "Tag")
 
 
 class ConditionGroupEditorTests(unittest.TestCase):

@@ -607,7 +607,9 @@ class ConditionSaveDialog(tk.Toplevel):
         self.title("Salva Condizione")
         self.geometry("460x470")
         self.result = None
-        self.transient(parent)
+        # parent=None (chiamate da controller/vista): agganciati comunque alla
+        # finestra principale, altrimenti la modale puo' finire dietro l'app.
+        self.transient(parent or self.master)
         self.grab_set()
         frame = ttk.Frame(self, padding=20)
         frame.pack(fill=tk.BOTH, expand=True)
@@ -670,6 +672,12 @@ class ConditionSaveDialog(tk.Toplevel):
         attach_alt_shortcut(btn_cancel, "a")
         attach_alt_shortcut(btn_save, "s")
         self._toggle_periodic_review_fields()
+        # Modale bloccante: senza wait_window il costruttore tornava subito e il
+        # chiamante leggeva self.result ancora None, abbandonando il salvataggio
+        # in silenzio (la condizione non compariva piu' da nessuna parte).
+        # In v6 l'attesa era nel chiamante; col passaggio a controller/viste era
+        # andata persa: ora e' dentro la classe e vale per tutti i chiamanti.
+        self.wait_window(self)
 
     def _cycle_display_from_key(self, cycle):
         normalized = str(cycle or "").strip().lower()
@@ -1303,18 +1311,22 @@ class CrossTableBuilder(ttk.Frame):
         self.cmb_key_src.grid(row=1, column=1, sticky="ew", padx=5)
         self.cmb_src.bind("<<ComboboxSelected>>", self._on_src_sel)
 
-        # --- Filtri sorgente ---
-        ttk.Label(self, text="Filtri Sorgente (AND):").grid(row=2, column=0, sticky="nw", pady=(8, 2))
-        self._filter_frame = ttk.Frame(self)
-        self._filter_frame.grid(row=2, column=1, sticky="ew", padx=5, pady=(8, 2))
-        self.filter_rows = []
-        self.exclude_rows = []
-        ttk.Button(self, text="+ Aggiungi filtro", command=self._add_filter).grid(row=3, column=1, sticky="w", padx=5)
+        # --- Filtri sorgente (stesso editor a gruppi degli altri builder) ---
+        ttk.Label(self, text="Filtri Sorgente:").grid(row=2, column=0, sticky="nw", pady=(8, 2))
+        self._cond_editor = _ConditionGroupEditor(
+            self, db, lambda: self.var_src.get(),
+            add_label="+ Aggiungi filtro",
+            remove_label="- Rimuovi ultimo filtro",
+            preview_label="Filtri:")
+        self._cond_editor.grid(row=2, column=1, sticky="ew", padx=5, pady=(8, 2))
 
-        ttk.Label(self, text="Esclusioni Sorgente (OR, opzionale):").grid(row=4, column=0, sticky="nw", pady=(6, 2))
-        self._exclude_frame = ttk.Frame(self)
-        self._exclude_frame.grid(row=4, column=1, sticky="ew", padx=5, pady=(6, 2))
-        ttk.Button(self, text="+ Aggiungi esclusione", command=self._add_exclude_filter).grid(row=5, column=1, sticky="w", padx=5)
+        ttk.Label(self, text="Esclusioni Sorgente (opzionale):").grid(row=4, column=0, sticky="nw", pady=(6, 2))
+        self._excl_editor = _ConditionGroupEditor(
+            self, db, lambda: self.var_src.get(),
+            add_label="+ Aggiungi esclusione",
+            remove_label="- Rimuovi ultima esclusione",
+            preview_label="Esclusi:")
+        self._excl_editor.grid(row=4, column=1, sticky="ew", padx=5, pady=(6, 2))
 
         # --- Destinazioni ---
         ttk.Separator(self, orient="horizontal").grid(row=6, column=0, columnspan=2, sticky="ew", pady=8)
@@ -1328,52 +1340,24 @@ class CrossTableBuilder(ttk.Frame):
         self.var_logic = tk.StringVar(value="ALMENO_UNA")
         ttk.Combobox(self, textvariable=self.var_logic, values=["ALMENO_UNA", "TUTTE", "NESSUNA"], state="readonly", width=20).grid(row=9, column=1, sticky="w", padx=5)
 
+    @property
+    def filter_rows(self):
+        """Righe filtro (compatibilità): vivono nell'editor a gruppi."""
+        return self._cond_editor.rows
+
+    @property
+    def exclude_rows(self):
+        """Righe esclusione (compatibilità): vivono nell'editor a gruppi."""
+        return self._excl_editor.rows
+
     def _on_src_sel(self, _evt=None):
         t = self.var_src.get()
         if t:
             cols = self.db.columns(t)
             self.cmb_key_src["values"] = cols
-            for row in self.filter_rows:
-                row["col_combo"]["values"] = cols
-            for row in self.exclude_rows:
+            for row in self.filter_rows + self.exclude_rows:
                 row["col_combo"]["values"] = cols
             if self.on_table_change: self.on_table_change(t)
-
-    def _add_filter(self):
-        frame = ttk.Frame(self._filter_frame)
-        frame.pack(fill=tk.X, pady=1)
-        col_var = tk.StringVar()
-        cols = self.db.columns(self.var_src.get()) if self.var_src.get() else []
-        col_combo = ttk.Combobox(frame, textvariable=col_var, values=cols, width=18)
-        col_combo.pack(side=tk.LEFT, padx=2)
-        op_var = tk.StringVar(value="=")
-        ttk.Combobox(frame, textvariable=op_var, values=list(constants.OPERATORS.keys()), width=10).pack(side=tk.LEFT, padx=2)
-        val_var = tk.StringVar()
-        ttk.Entry(frame, textvariable=val_var, width=15).pack(side=tk.LEFT, padx=2)
-        ttk.Button(frame, text="✕", width=2, command=lambda f=frame, r=None: self._remove_filter(f)).pack(side=tk.LEFT)
-        row_data = {"frame": frame, "column": col_var, "operator": op_var, "value": val_var, "col_combo": col_combo}
-        self.filter_rows.append(row_data)
-
-    def _add_exclude_filter(self, column="", operator="=", value=""):
-        frame = ttk.Frame(self._exclude_frame)
-        frame.pack(fill=tk.X, pady=1)
-        col_var = tk.StringVar(value=column)
-        cols = self.db.columns(self.var_src.get()) if self.var_src.get() else []
-        col_combo = ttk.Combobox(frame, textvariable=col_var, values=cols, width=18)
-        col_combo.pack(side=tk.LEFT, padx=2)
-        op_var = tk.StringVar(value=operator)
-        ttk.Combobox(frame, textvariable=op_var, values=list(constants.OPERATORS.keys()), width=10).pack(side=tk.LEFT, padx=2)
-        val_var = tk.StringVar(value=value)
-        ttk.Entry(frame, textvariable=val_var, width=15).pack(side=tk.LEFT, padx=2)
-        ttk.Button(frame, text="✕", width=2, command=lambda f=frame: self._remove_filter(f, self.exclude_rows)).pack(side=tk.LEFT)
-        row_data = {"frame": frame, "column": col_var, "operator": op_var, "value": val_var, "col_combo": col_combo}
-        self.exclude_rows.append(row_data)
-
-    def _remove_filter(self, frame, row_store=None):
-        if row_store is None:
-            row_store = self.filter_rows
-        row_store[:] = [r for r in row_store if r["frame"] is not frame]
-        frame.destroy()
 
     def _add_dest(self, table="", key=""):
         frame = ttk.Frame(self._dest_frame)
@@ -1407,47 +1391,29 @@ class CrossTableBuilder(ttk.Frame):
         return True, ""
 
     def get_config(self):
-        filters = []
-        for row in self.filter_rows:
-            if row["column"].get():
-                filters.append({"column": row["column"].get(), "operator": row["operator"].get(),
-                                 "value": row["value"].get(), "logic": "AND"})
-        exclude_filters = []
-        for idx, row in enumerate(self.exclude_rows):
-            if row["column"].get():
-                exclude_filters.append({"column": row["column"].get(), "operator": row["operator"].get(),
-                                        "value": row["value"].get(), "logic": "AND" if idx == 0 else "OR"})
         dests = [{"table": r["table"].get(), "key": r["key"].get()} for r in self.dest_rows if r["table"].get()]
         cfg = {
             "source_table": self.var_src.get(),
             "key_source": self.var_key_src.get(),
-            "conditions": filters,
+            "conditions": self._cond_editor.get_conditions(),
             "destinations": dests,
             "dest_logic": self.var_logic.get(),
         }
+        exclude_filters = self._excl_editor.get_conditions()
         if exclude_filters:
             cfg["exclude_conditions"] = exclude_filters
         return cfg
 
     def set_config(self, c):
-        # Sorgente
+        # Sorgente: _on_src_sel aggiorna anche le colonne delle righe gia'
+        # presenti, non solo la combo della chiave.
         src = c.get("source_table", "")
         self.var_src.set(src)
         if src:
-            self.cmb_key_src["values"] = self.db.columns(src)
-            if self.on_table_change: self.on_table_change(src)
+            self._on_src_sel()
         self.var_key_src.set(c.get("key_source", ""))
         # Filtri
-        for row in self.filter_rows: row["frame"].destroy()
-        self.filter_rows = []
-        for flt in c.get("conditions", []):
-            self._add_filter()
-            last = self.filter_rows[-1]
-            last["column"].set(flt.get("column", ""))
-            last["operator"].set(flt.get("operator", "="))
-            last["value"].set(flt.get("value", ""))
-        for row in self.exclude_rows: row["frame"].destroy()
-        self.exclude_rows = []
+        self._cond_editor.set_conditions(c.get("conditions", []) or [])
         exclude_filters = c.get("exclude_conditions")
         if exclude_filters is None and c.get("exceptions") and c.get("key_source"):
             exclude_filters = []
@@ -1461,12 +1427,7 @@ class CrossTableBuilder(ttk.Frame):
                     "value": sval,
                     "logic": "AND" if idx == 0 else "OR",
                 })
-        for flt in exclude_filters or []:
-            self._add_exclude_filter(
-                column=flt.get("column", ""),
-                operator=flt.get("operator", "="),
-                value=flt.get("value", ""),
-            )
+        self._excl_editor.set_conditions(exclude_filters or [])
         # Destinazioni
         for row in self.dest_rows: row["frame"].destroy()
         self.dest_rows = []
@@ -1506,7 +1467,7 @@ class CrossTableBuilder(ttk.Frame):
         existing = {
             (
                 row["column"].get().upper(),
-                row["operator"].get().upper(),
+                row["operator"].get().split("  (")[0].upper(),
                 str(row["value"].get()).strip().upper(),
             )
             for row in self.exclude_rows
@@ -1517,7 +1478,11 @@ class CrossTableBuilder(ttk.Frame):
             key = (key_col.upper(), "=".upper(), sval.upper())
             if not sval or key in existing:
                 continue
-            self._add_exclude_filter(column=key_col, operator="=", value=sval)
+            row = self._excl_editor.add_row()
+            row["column"].set(key_col)
+            row["operator"].set("=  (" + constants.OPERATORS.get("=", "") + ")")
+            row["value"].set(sval)
+            row["logic"].set("OR")
             existing.add(key)
             cnt += 1
         return cnt

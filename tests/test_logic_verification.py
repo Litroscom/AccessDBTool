@@ -313,6 +313,37 @@ class ConditionExecutorSmokeTests(unittest.TestCase):
         self.assertEqual(result["count"], 1)
         self.assertIn("EXISTS", db.fetch_calls[0][0])
 
+    def test_cross_table_family_filter_uses_or_and_family_destination(self):
+        """Filtro OR su CanaleDQ e destinazione della sola famiglia.
+
+        E' la forma usata per verificare IDCanale contro la tabella giusta:
+        un ID presente solo in un'altra famiglia non deve passare.
+        """
+        db = FakeDB()
+        db.queue_fetch(["ID"], [])
+        result = ConditionExecutor(db).run({
+            "type": "cross_table_existence",
+            "source_table": "DoppieQuote",
+            "key_source": "IDCanale",
+            "conditions": [
+                {"column": "CanaleDQ", "operator": "=", "value": "Sost", "logic": "AND"},
+                {"column": "CanaleDQ", "operator": "=", "value": "MSzo", "logic": "OR"},
+                {"column": "CanaleDQ", "operator": "=", "value": "MSfz", "logic": "OR"},
+                {"column": "CanaleDQ", "operator": "=", "value": "Quart", "logic": "OR"},
+            ],
+            "destinations": [{"table": "Casa-Quartiere", "key": "ID"}],
+            "dest_logic": "ALMENO_UNA",
+            "display_columns": ["ID"],
+        })
+        self.assertNotEqual(result["title"], "ERRORE")
+        sql, params = db.fetch_calls[0]
+        self.assertIn(
+            "(s.[CanaleDQ] = ?) OR (s.[CanaleDQ] = ?) OR "
+            "(s.[CanaleDQ] = ?) OR (s.[CanaleDQ] = ?)", sql)
+        self.assertIn("FROM [Casa-Quartiere]", sql)
+        self.assertNotIn("Fabbrica", sql)
+        self.assertEqual(params, ["Sost", "MSzo", "MSfz", "Quart"])
+
     def test_duplicate_check_smoke(self):
         db = FakeDB()
         db.queue_fetch(["ID", "Name"], [[1, "Mario"], [2, "Mario"], [3, "Luca"]])

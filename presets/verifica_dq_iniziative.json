@@ -1,0 +1,196 @@
+[
+  {
+    "type": "cross_table_existence",
+    "name": "DQ - Casa-Quartiere: IDCanale orfano",
+    "description": "DoppieQuote con CanaleDQ Sost/MSzo/MSfz/Quart e IDCanale assente da Casa-Quartiere.ID",
+    "tag": "Datico",
+    "table": "DoppieQuote",
+    "source_table": "DoppieQuote",
+    "key_source": "IDCanale",
+    "conditions": [
+      {
+        "column": "CanaleDQ",
+        "operator": "=",
+        "value": "Sost",
+        "logic": "AND"
+      },
+      {
+        "column": "CanaleDQ",
+        "operator": "=",
+        "value": "MSzo",
+        "logic": "OR"
+      },
+      {
+        "column": "CanaleDQ",
+        "operator": "=",
+        "value": "MSfz",
+        "logic": "OR"
+      },
+      {
+        "column": "CanaleDQ",
+        "operator": "=",
+        "value": "Quart",
+        "logic": "OR"
+      }
+    ],
+    "destinations": [
+      {
+        "table": "Casa-Quartiere",
+        "key": "ID"
+      }
+    ],
+    "dest_logic": "ALMENO_UNA",
+    "display_columns": [
+      "ID",
+      "CanaleDQ",
+      "IDCanale",
+      "Dat",
+      "Diffusore"
+    ]
+  },
+  {
+    "type": "cross_table_existence",
+    "name": "DQ - Fabbrica: IDCanale orfano",
+    "description": "DoppieQuote con CanaleDQ Fabbr/FabbrMS/FabbrAO e IDCanale assente da Fabbrica.ID",
+    "tag": "Datico",
+    "table": "DoppieQuote",
+    "source_table": "DoppieQuote",
+    "key_source": "IDCanale",
+    "conditions": [
+      {
+        "column": "CanaleDQ",
+        "operator": "=",
+        "value": "Fabbr",
+        "logic": "AND"
+      },
+      {
+        "column": "CanaleDQ",
+        "operator": "=",
+        "value": "FabbrMS",
+        "logic": "OR"
+      },
+      {
+        "column": "CanaleDQ",
+        "operator": "=",
+        "value": "FabbrAO",
+        "logic": "OR"
+      }
+    ],
+    "destinations": [
+      {
+        "table": "Fabbrica",
+        "key": "ID"
+      }
+    ],
+    "dest_logic": "ALMENO_UNA",
+    "display_columns": [
+      "ID",
+      "CanaleDQ",
+      "IDCanale",
+      "Dat",
+      "Diffusore"
+    ]
+  },
+  {
+    "type": "cross_table_existence",
+    "name": "DQ - Scuola: IDCanale orfano",
+    "description": "DoppieQuote con CanaleDQ Scuola e IDCanale assente da Scuola.ID",
+    "tag": "Datico",
+    "table": "DoppieQuote",
+    "source_table": "DoppieQuote",
+    "key_source": "IDCanale",
+    "conditions": [
+      {
+        "column": "CanaleDQ",
+        "operator": "=",
+        "value": "Scuola",
+        "logic": "AND"
+      }
+    ],
+    "destinations": [
+      {
+        "table": "Scuola",
+        "key": "ID"
+      }
+    ],
+    "dest_logic": "ALMENO_UNA",
+    "display_columns": [
+      "ID",
+      "CanaleDQ",
+      "IDCanale",
+      "Dat",
+      "Diffusore"
+    ]
+  },
+  {
+    "type": "cross_table_existence",
+    "name": "DQ - Sede: IDCanale orfano",
+    "description": "DoppieQuote con CanaleDQ SedeSimp/SedeMC/SedeMassa e IDCanale assente da Sede.ID",
+    "tag": "Datico",
+    "table": "DoppieQuote",
+    "source_table": "DoppieQuote",
+    "key_source": "IDCanale",
+    "conditions": [
+      {
+        "column": "CanaleDQ",
+        "operator": "=",
+        "value": "SedeSimp",
+        "logic": "AND"
+      },
+      {
+        "column": "CanaleDQ",
+        "operator": "=",
+        "value": "SedeMC",
+        "logic": "OR"
+      },
+      {
+        "column": "CanaleDQ",
+        "operator": "=",
+        "value": "SedeMassa",
+        "logic": "OR"
+      }
+    ],
+    "destinations": [
+      {
+        "table": "Sede",
+        "key": "ID"
+      }
+    ],
+    "dest_logic": "ALMENO_UNA",
+    "display_columns": [
+      "ID",
+      "CanaleDQ",
+      "IDCanale",
+      "Dat",
+      "Diffusore"
+    ]
+  },
+  {
+    "type": "value_comparison",
+    "name": "DQ - IDCanale 0 o vuoto",
+    "description": "DoppieQuote con IDCanale = 0 oppure NULL (caso distinto dall'orfano)",
+    "tag": "Datico",
+    "table": "DoppieQuote",
+    "conditions": [
+      {
+        "column": "IDCanale",
+        "operator": "IS NULL",
+        "value": "",
+        "logic": "AND"
+      },
+      {
+        "column": "IDCanale",
+        "operator": "=",
+        "value": "0",
+        "logic": "OR"
+      }
+    ],
+    "display_columns": [
+      "ID",
+      "CanaleDQ",
+      "IDCanale",
+      "Dat",
+      "Diffusore"
+    ]
+  }
+]

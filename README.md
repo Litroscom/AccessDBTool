@@ -82,6 +82,24 @@ Usa PyInstaller (modalità `--onedir --windowed`), include i pacchetti in `_vend
 
 ```bat
 python -m pytest tests/
+python -m unittest tests.test_logic_verification tests.smoke_qa
 ```
 
 `tests/test_logic_verification.py` verifica la logica dei motori di esecuzione.
+`tests/smoke_qa.py` istanzia ogni builder e verifica i round-trip
+get_config/set_config.
+
+## Verifica IDCanale delle DoppieQuote
+
+Cinque condizioni pronte (quattro per famiglia + un caso 0/NULL) che
+trovano le righe di `DoppieQuote` il cui `IDCanale` non esiste nella tabella
+dell'iniziativa giusta. Preset: `presets/verifica_dq_iniziative.json`.
+Dettagli e motivazioni: `docs/VERIFICA_DQ_INIZIATIVE.md`.
+
+```bat
+python tests/verify_dq_iniziative.py
+```
+
+Lo script crea una fixture `.accdb` sintetica (nessun dato reale), esegue le
+condizioni con lo stesso motore dell'app e confronta i conteggi con un oracolo
+SQL indipendente.
