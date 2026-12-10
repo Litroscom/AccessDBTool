@@ -31,6 +31,8 @@ Scelte:
 - Il report mostra `Gruppo`, `ID` e un set di colonne utili per il contesto
   (`Diffusore`, `Dat`, `Mese`, `Sett`, canale, cellula, luogo, Tocc/Trov per le
   Case).
+- Il campo **Eccezioni** del builder, in modalità riga intera, confronta l'ID
+  (la chiave): un ID elencato lì non viene segnalato.
 
 Il motore usa `duplicate_check` con `compare_all_columns: true`: il confronto
 avviene su tutte le colonne restituite da `SELECT *`, quindi si adatta alla

@@ -913,3 +913,67 @@ class ConditionManagerBulkReplaceTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class QualityPresetLoadTests(unittest.TestCase):
+    """I preset salvati devono caricarsi nei builder senza perdere i campi."""
+
+    def test_all_quality_presets_load_in_builders(self):
+        import json
+        import os
+
+        base = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        files = [
+            "doppio_inserimento.json",
+            "tocc_trov.json",
+            "coerenza_data.json",
+            "mura_generali.json",
+            "fabbriche_sindacato.json",
+        ]
+        root = tk.Tk()
+        root.withdraw()
+        try:
+            db = FakeDB()
+            db.table_columns.update({
+                "Casa-Quartiere": ["ID", "Diffusore", "Dat", "Mese", "Sett",
+                                   "CanaleAtt", "Cellula", "Quartiere", "Tocc",
+                                   "Trov", "Zona", "Iniz"],
+                "Fabbrica": ["ID", "Diffusore", "Dat", "Mese", "Sett",
+                             "Fabbrica", "Tipo", "Cellula"],
+                "Scuola": ["ID", "Diffusore", "Dat", "Mese", "Sett", "Scuola"],
+                "Sede": ["ID", "Diffusore", "Dat", "Mese", "Sett"],
+                "DoppieQuote": ["ID", "CanaleDQ", "IDCanale", "Dat", "Mese",
+                                "Sett", "Diffusore"],
+                "ElencoFabbriche": ["Fabbrica", "TipoFabb"],
+            })
+            builders = {
+                "duplicate_check": DuplicateBuilder,
+                "row_cross_column_check": RowCrossColumnBuilder,
+                "formula_condition": FormulaBuilder,
+            }
+            for filename in files:
+                path = os.path.join(base, "presets", filename)
+                with open(path, encoding="utf-8") as fh:
+                    conditions = json.load(fh)
+                for cond in conditions:
+                    with self.subTest(preset=filename, name=cond["name"]):
+                        builder = builders[cond["type"]](root, db)
+                        builder.pack()
+                        builder.set_config(cond)
+                        cfg = builder.get_config()
+                        self.assertEqual(cfg["table"], cond["table"])
+                        if cond["type"] == "duplicate_check":
+                            self.assertTrue(builder.var_whole_row.get())
+                            self.assertTrue(cfg["duplicate_columns"])
+                            self.assertNotIn(
+                                "ID",
+                                [c.upper() for c in cfg["duplicate_columns"]],
+                            )
+                        elif cond["type"] == "row_cross_column_check":
+                            self.assertEqual(cfg["left_column"], cond["left_column"])
+                            self.assertEqual(cfg["operator"], cond["operator"])
+                            self.assertEqual(cfg["right_column"], cond["right_column"])
+                        else:
+                            self.assertEqual(cfg["formula"], cond["formula"])
+        finally:
+            root.destroy()
