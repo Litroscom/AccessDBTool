@@ -112,8 +112,8 @@ Preset pronti (importabili da Gestione Condizioni):
   ID, con entrambe le righe e il gruppo nel report;
 - `presets/tocc_trov.json` — Tocc non inferiore a Trov (Casa-Quartiere);
 - `presets/coerenza_data.json` — Mese/Sett coerenti con Dat, anticipi esclusi;
-- `presets/mura_generali.json` — Mura alle Generali tre torri deve essere
-  interna;
+- `presets/mura_generali.json` — Mura Massimo alle Generali tre torri deve
+  essere interna;
 - `presets/fabbriche_sindacato.json` — fabbriche del sindacato devono essere
   esterne.
 

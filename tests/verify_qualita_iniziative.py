@@ -5,7 +5,7 @@ Controlli:
   B) Tocc >= Trov (solo Casa-Quartiere: e' l'unica tabella con le due colonne);
   C) coerenza Mese/Sett con Dat (settimana che contiene il giorno 1; Sett <= 0
      sono anticipi legittimi e non vengono segnalati);
-  D) Mura alle Generali tre torri deve essere interna (Tipo = 1);
+  D) Mura Massimo alle Generali tre torri deve essere interna (Tipo = 1);
   E) fabbriche con TipoFabb = 'C' in ElencoFabbriche devono essere esterne
      (Tipo = 0).
 
@@ -130,9 +130,9 @@ def build_tocc_conditions():
 
 
 def mura_formula():
-    """D: Mura alle Generali tre torri deve essere interna (Tipo = 1)."""
+    """D: Mura Massimo alle Generali tre torri deve essere interna (Tipo = 1)."""
     return (
-        "UCase(Trim([Diffusore])) = 'MURA' "
+        "UCase(Trim([Diffusore])) = 'MURA MASSIMO' "
         "AND UCase(Trim([Fabbrica])) = 'GENERALI TRE TORRI' "
         "AND ([Tipo] <> 1 OR [Tipo] Is Null)"
     )
@@ -157,11 +157,11 @@ def sindacato_formula():
 def build_mura_conditions():
     return [{
         "type": "formula_condition",
-        "name": "Fabbrica: Mura a Generali tre torri interna",
+        "name": "Fabbrica: Mura Massimo a Generali tre torri interna",
         "description": (
-            "Se Diffusore e' 'Mura' e Fabbrica e' 'Generali tre torri', Tipo "
-            "deve essere 1 (interna). Confronto senza maiuscole/spazi ai bordi; "
-            "Tipo diverso da 1 o NULL viene segnalato."
+            "Se Diffusore e' 'Mura Massimo' e Fabbrica e' 'Generali tre torri', "
+            "Tipo deve essere 1 (interna). Confronto senza maiuscole/spazi ai "
+            "bordi; Tipo diverso da 1 o NULL viene segnalato."
         ),
         "tag": "Datico",
         "table": "Fabbrica",
@@ -452,20 +452,20 @@ def create_fixture(path):
         Diffusore="Fabbrica anticipo", Dat=datetime(2026, 11, 29),
         Mese="DIC", Sett=1)))
 
-    # --- D: Mura alle Generali tre torri --------------------------------------
+    # --- D: Mura Massimo alle Generali tre torri ------------------------------
     _insert(cur, "Fabbrica", dict(ID=7, **_fab(
-        Diffusore="Mura", Fabbrica="Generali tre torri", Tipo=1)))
+        Diffusore="Mura Massimo", Fabbrica="Generali tre torri", Tipo=1)))
     _insert(cur, "Fabbrica", dict(ID=8, **_fab(
-        Diffusore="Mura", Fabbrica="Generali tre torri", Tipo=0)))
+        Diffusore="Mura Massimo", Fabbrica="Generali tre torri", Tipo=0)))
     _insert(cur, "Fabbrica", dict(ID=9, **_fab(
-        Diffusore="Mura", Fabbrica="Generali tre torri", Tipo=None)))
+        Diffusore="Mura Massimo", Fabbrica="Generali tre torri", Tipo=None)))
     _insert(cur, "Fabbrica", dict(ID=10, **_fab(
-        Diffusore=" mura ", Fabbrica=" generali tre torri ", Tipo=0,
+        Diffusore=" mura massimo ", Fabbrica=" generali tre torri ", Tipo=0,
         Cellula="C2")))
     _insert(cur, "Fabbrica", dict(ID=11, **_fab(
         Diffusore="Mura Mario", Fabbrica="Generali tre torri", Tipo=0)))
     _insert(cur, "Fabbrica", dict(ID=12, **_fab(
-        Diffusore="Mura", Fabbrica="Altra fabbrica", Tipo=0)))
+        Diffusore="Mura Massimo", Fabbrica="Altra fabbrica", Tipo=0)))
 
     # --- E: fabbriche del sindacato -------------------------------------------
     _insert(cur, "Fabbrica", dict(ID=13, **_fab(
@@ -575,7 +575,7 @@ def oracle_tocc(cur):
 def oracle_mura(cur):
     sql = (
         "SELECT [ID] FROM [Fabbrica] "
-        "WHERE UCase(Trim([Diffusore])) = 'MURA' "
+        "WHERE UCase(Trim([Diffusore])) = 'MURA MASSIMO' "
         "AND UCase(Trim([Fabbrica])) = 'GENERALI TRE TORRI' "
         "AND ([Tipo] <> 1 OR [Tipo] IS NULL)"
     )
@@ -677,6 +677,8 @@ def run_and_compare(path):
             f"{mura['name']}: motore {sorted(engine_ids)} != "
             f"oracolo {sorted(oracle_ids)}")
         assert engine_ids == {8, 9, 10}, engine_ids
+        # Non devono scattare: interno corretto, altro Mura, altra fabbrica.
+        assert 7 not in engine_ids and 11 not in engine_ids and 12 not in engine_ids
 
         sindacato = build_sindacato_conditions()[0]
         result = executor.run(sindacato)

@@ -91,21 +91,24 @@ La formula usa solo funzioni Access disponibili via ODBC (`DateValue`, `IIf`,
 **apici singoli** per le stringhe: i doppi apici nel dialetto ODBC del driver
 Access vengono interpretati come parametri e fanno fallire la query.
 
-## D) Mura alle Generali tre torri deve essere interna
+## D) Mura Massimo alle Generali tre torri deve essere interna
 
 Preset: `presets/mura_generali.json` (Fabbrica). Tipo: `formula_condition`.
 
-Regola: se `Diffusore` è **esattamente** `Mura` e `Fabbrica` è **esattamente**
-`Generali tre torri`, allora `Tipo` deve essere `1` (interna). Sono segnalate le
-righe con `Tipo` diverso da 1 **o NULL**.
+Regola: se `Diffusore` è **esattamente** `Mura Massimo` e `Fabbrica` è
+**esattamente** `Generali tre torri`, allora `Tipo` deve essere `1` (interna).
+Sono segnalate le righe con `Tipo` diverso da 1 **o NULL**.
 
 - **Confronto testo**: `UCase(Trim(...))`, quindi senza distinzione tra
-  maiuscole/minuscole e senza spazi ai bordi (es. `" mura "` corrisponde).
-- **Limite noto**: l'uguaglianza è esatta sul contenuto del campo. Se in
-  `Diffusore` c'è anche il nome proprio (es. `Mura Mario`), la regola **non
-  scatta**. È il comportamento richiesto per poterlo proporre all'utente: se il
-  campo contiene sempre il nome, la condizione va raffinata (es. `LIKE 'Mura*'`)
-  dopo aver visto i dati reali.
+  maiuscole/minuscole e senza spazi ai bordi (es. `" mura massimo "`
+  corrisponde).
+- **Altre persone**: `Mura Mario` non è `Mura Massimo` e non viene segnalato;
+  la regola è volutamente sul singolo diffusore.
+- **Altre fabbriche**: `Mura Massimo` in una fabbrica diversa da
+  `Generali tre torri` non viene segnalato.
+- **Limite noto**: l'uguaglianza è esatta sul contenuto del campo (a meno di
+  maiuscole e spazi ai bordi). Varianti con accenti, doppi spazi interni o
+  testo aggiuntivo non corrispondono.
 - Il controllo non guarda `ElencoFabbriche`: la regola vale per nome e
   diffusore, indipendentemente dalla presenza in elenco.
 - Perché non `dependent_condition_check`: quel tipo costruisce

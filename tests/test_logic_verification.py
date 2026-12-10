@@ -2159,7 +2159,7 @@ class QualityPresetTests(unittest.TestCase):
         cond = self._load("mura_generali.json")[0]
         formula = cond["formula"]
         self.assertNotIn('"', formula)
-        self.assertIn("UCase(Trim([Diffusore])) = 'MURA'", formula)
+        self.assertIn("UCase(Trim([Diffusore])) = 'MURA MASSIMO'", formula)
         self.assertIn("UCase(Trim([Fabbrica])) = 'GENERALI TRE TORRI'", formula)
         self.assertIn("([Tipo] <> 1 OR [Tipo] Is Null)", formula)
 
